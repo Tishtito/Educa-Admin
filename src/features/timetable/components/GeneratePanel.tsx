@@ -14,6 +14,7 @@ import { ApiError, errorMessage } from '@/lib/api/errors'
 import type { AcademicYear } from '@/lib/api/types'
 import { formatDateTime } from '@/lib/format'
 import { isRunning, useReadiness, useTimetableMutations, useTimetables, type Readiness, type ReadinessFix, type Timetable, type TimetableStatus } from '../api'
+import { termNote } from '../terms'
 
 const FIX_TAB: Record<ReadinessFix, string> = {
   bell_schedules: 'day',
@@ -67,7 +68,7 @@ export function GeneratePanel({ year, onOpen, onFix }: { year: AcademicYear; onO
           ) : (
             <div className="grid content-start gap-3">
               {rows.map((timetable) => (
-                <TimetableCard key={timetable.id} timetable={timetable} onOpen={() => onOpen(timetable)} />
+                <TimetableCard key={timetable.id} timetable={timetable} year={year} onOpen={() => onOpen(timetable)} />
               ))}
             </div>
           )
@@ -198,10 +199,12 @@ function GenerateDialog({ year, disabled, drafts }: { year: AcademicYear; disabl
   )
 }
 
-function TimetableCard({ timetable, onOpen }: { timetable: Timetable; onOpen: () => void }) {
+function TimetableCard({ timetable, year, onOpen }: { timetable: Timetable; year: AcademicYear; onOpen: () => void }) {
   const { publish, duplicate, remove } = useTimetableMutations()
   const unplaced = timetable.diagnostics?.unplaced ?? []
   const issues = timetable.diagnostics?.issues ?? []
+  const note = termNote(timetable, year)
+  const hidden = timetable.status === 'published' && timetable.is_live === false
 
   return (
     <Card>
@@ -210,6 +213,11 @@ function TimetableCard({ timetable, onOpen }: { timetable: Timetable; onOpen: ()
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <span className="truncate">{timetable.name}</span>
             <StatusBadge status={timetable.status} />
+            {hidden && (
+              <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-400">
+                Not shown to staff
+              </Badge>
+            )}
           </CardTitle>
           <CardDescription>
             {timetable.term ? timetable.term.name : 'Whole year'}
@@ -219,8 +227,14 @@ function TimetableCard({ timetable, onOpen }: { timetable: Timetable; onOpen: ()
           </CardDescription>
         </div>
       </CardHeader>
-      {(timetable.stats || timetable.diagnostics) && (
+      {(timetable.stats || timetable.diagnostics || hidden) && (
         <CardContent className="grid gap-2 text-sm">
+          {hidden && (
+            <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-amber-800 dark:text-amber-300">
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+              <span>Staff do not see this timetable. {note ?? 'Another published timetable takes its place.'}</span>
+            </p>
+          )}
           {timetable.stats && timetable.lessons_count > 0 && (
             <p className="text-muted-foreground">
               {timetable.lessons_count} lessons{timetable.stats.classes ? ` across ${timetable.stats.classes} classes` : ''}
@@ -267,11 +281,24 @@ function TimetableCard({ timetable, onOpen }: { timetable: Timetable; onOpen: ()
                 </Button>
               }
               title={`Publish “${timetable.name}”?`}
-              description="Teachers will see it in the staff portal straight away. The timetable published now is archived."
+              description={
+                <span className="grid gap-2">
+                  {note ? (
+                    <span className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-amber-800 dark:text-amber-300">
+                      <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+                      <span>{note}</span>
+                    </span>
+                  ) : (
+                    <span>Teachers will see it in the staff portal straight away.</span>
+                  )}
+                  <span>The timetable published now for {timetable.term ? timetable.term.name : 'the whole year'} is archived.</span>
+                </span>
+              }
               confirmLabel="Publish"
               onConfirm={async () => {
-                await publish.mutateAsync(timetable.id)
-                toast.success('Published. Teachers can see it now.')
+                const published = await publish.mutateAsync(timetable.id)
+                if (published.is_live === false) toast.warning('Published, but staff do not see it yet. See the note on the timetable.')
+                else toast.success('Published. Teachers can see it now.')
               }}
             />
           )}

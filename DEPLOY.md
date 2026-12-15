@@ -1,6 +1,10 @@
 # Deploying Elimu Pass Admin
 
-Production is **https://admin.educa.codepasstech.top**, a static build of this
+> **Production** is **https://admin.elimupass.co.ke**, deployed by every push to
+> `main`. Its set-up, checks and rollback are in `docs/prod-deploy.md` in the
+> Educa_Lara repo. Everything below is about **staging**, deployed from `dev`.
+
+Staging is **https://admin.educa.codepasstech.top**, a static build of this
 repo served by nginx on the Codepasstech VPS. There is no server process: `npm
 run build` produces a folder of files, and nginx serves it.
 
@@ -50,8 +54,8 @@ git push origin dev          # ~2 minutes to live
 
 Watch it at <https://github.com/Tishtito/Elimu Pass-Admin/actions>.
 
-`dev` is the only branch CI touches. `main` is dormant: nothing builds or
-deploys from it.
+A push to `main` runs the same checks and deploys to production instead, with
+the `PROD_` variables and secrets.
 
 ### What the pipeline needs
 

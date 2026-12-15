@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeftRightIcon, LockIcon, LockOpenIcon, PrinterIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { EmptyState, QueryState } from '@/components/data/QueryState'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -78,6 +79,11 @@ function ViewerBody({ detail, selection, onChange }: { detail: TimetableDetail; 
             </SelectContent>
           </Select>
           <StatusBadge status={detail.status} />
+          {detail.status === 'published' && detail.is_live === false && (
+            <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-400">
+              Not shown to staff
+            </Badge>
+          )}
         </div>
         <Button variant="outline" className="print:hidden" onClick={() => window.print()}>
           <PrinterIcon /> Print
