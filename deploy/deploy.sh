@@ -13,11 +13,22 @@
 #
 #     install -m 0755 deploy/deploy.sh /home/tito/bin/educa-admin-deploy
 #
+# The defaults below are the staging server's. Another server overrides them in
+# a file named after the installed copy plus ".conf", beside it and outside the
+# repo (production: deploy/production/admin-deploy.conf in Educa_Lara).
+#
 set -euo pipefail
 
 APP=/home/tito/educa-admin
 URL=https://admin.educa.codepasstech.top
 KEEP=3
+CURL_ARGS=()
+
+CONF="${BASH_SOURCE[0]}.conf"
+if [ -f "$CONF" ]; then
+    # shellcheck source=/dev/null
+    . "$CONF"
+fi
 
 TS=$(date +%Y%m%d%H%M%S)
 REL="$APP/releases/$TS"
@@ -53,7 +64,7 @@ chmod -R o+rX "$REL"
 ln -sfn "$REL" "$APP/current"   # atomic: nobody is served a half-uploaded release
 
 sleep 2
-code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL")
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 ${CURL_ARGS[@]+"${CURL_ARGS[@]}"} "$URL" || true)   # 000 when unreachable
 if [ "$code" != "200" ]; then
     # Put the previous release back rather than leaving the site broken.
     if [ -n "$PREV" ]; then
@@ -68,5 +79,9 @@ fi
 ok=1
 # Never delete what `current` points at, whatever the timestamps say.
 CUR=$(basename "$(readlink -f "$APP/current")")
-cd "$APP/releases" && ls -1t | tail -n +$((KEEP + 1)) | grep -vx "$CUR" | xargs -r rm -rf
+cd "$APP/releases"
+# `|| true`: grep exits 1 when nothing is left to prune, and pipefail would then
+# report a good release as failed.
+# By name (a timestamp), not -t: tar sets the directory dates from the payload.
+ls -1r | tail -n +$((KEEP + 1)) | { grep -vx "$CUR" || true; } | xargs -r rm -rf
 echo "Deployed $TS ($URL -> 200)"

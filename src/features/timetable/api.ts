@@ -130,6 +130,8 @@ export interface Timetable {
   started_at: string | null
   generated_at: string | null
   published_at: string | null
+  /** Whether staff see this one in the portal now. Absent on generate/duplicate responses. */
+  is_live?: boolean
 }
 
 export interface TimetableDetail extends Timetable {
