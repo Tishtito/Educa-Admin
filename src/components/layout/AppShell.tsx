@@ -13,7 +13,7 @@ import {
   WifiOffIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { navigation, type NavItem } from '@/app/navigation'
+import { visibleNavigation, type NavItem } from '@/app/navigation'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -104,15 +104,7 @@ export function AppShell() {
 }
 
 export function useVisibleNavigation() {
-  const { can, isPlatformAdmin, school } = useAuth()
-  return navigation
-    .map((section) => ({
-      ...section,
-      items: section.items.filter(
-        (item) => (item.permissions.length === 0 || can(...item.permissions)) && (!item.tenant || !isPlatformAdmin || school !== null || item.to === '/'),
-      ),
-    }))
-    .filter((section) => section.items.length > 0)
+  return visibleNavigation(useAuth())
 }
 
 function SidebarContent() {

@@ -71,6 +71,10 @@ function handleGlobally(error: ApiError): void {
     // The school's subscription lapsed while this page was open: reload who we
     // are, so the locked pages show the renewal screen instead of errors.
     session.emit('subscription-required')
+  } else if (error.status === 403 && (error.body as { module_required?: string })?.module_required) {
+    // The school no longer has this add-on: reload what it has, so the menu and
+    // the pages follow. The API's message says what happened.
+    session.emit('modules-changed')
   }
 }
 

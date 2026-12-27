@@ -5,13 +5,10 @@ import { AppShell } from '@/components/layout/AppShell'
 import { SubscriptionLockedRoutes } from '@/features/billing/SubscriptionLock'
 import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { financeRoutes } from '@/features/finance/routes'
+import { page } from './lazyPage'
 import { NotFoundPage } from './NotFoundPage'
 import { RouteError } from './RouteError'
-
-/** Pages load on demand so the first paint (login) stays small. */
-const page = <T extends Record<string, React.ComponentType>>(load: () => Promise<T>, name: keyof T) => ({
-  lazy: async () => ({ Component: (await load())[name] }),
-})
 
 export const router = createBrowserRouter([
   {
@@ -91,7 +88,7 @@ export const router = createBrowserRouter([
                   { element: <RequirePermission permission="view_staff" />, children: [{ path: '/staff', ...page(() => import('@/features/people/pages/StaffPage'), 'StaffPage') }] },
                   { element: <RequirePermission permission="create_staff" />, children: [{ path: '/staff/import', ...page(() => import('@/features/people/pages/StaffImportPage'), 'StaffImportPage') }] },
                   { element: <RequirePermission permission="manage_assignments" />, children: [{ path: '/assignments', ...page(() => import('@/features/people/pages/AssignmentsPage'), 'AssignmentsPage') }] },
-                  // Exams, timetables and everything in them lock while the subscription has lapsed.
+                  // Exams, timetables, finance and everything in them lock while the subscription has lapsed.
                   {
                     element: <SubscriptionLockedRoutes />,
                     children: [
@@ -103,6 +100,7 @@ export const router = createBrowserRouter([
                         element: <RequirePermission permission={['manage_timetables', 'view_timetables']} />,
                         children: [{ path: '/timetable', ...page(() => import('@/features/timetable/pages/TimetablePage'), 'TimetablePage') }],
                       },
+                      financeRoutes,
                       { path: '/exams', ...page(() => import('@/features/exams/pages/ExamsListPage'), 'ExamsListPage') },
                       { element: <RequirePermission permission="create_exams" />, children: [{ path: '/exams/new', ...page(() => import('@/features/exams/pages/ExamCreatePage'), 'ExamCreatePage') }] },
                       {

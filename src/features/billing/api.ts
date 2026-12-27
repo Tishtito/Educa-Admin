@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, requestEnvelope } from '@/lib/api/client'
+import { session } from '@/lib/api/session'
 import type { SubscriptionPayment, SubscriptionState } from '@/lib/api/types'
+import type { Module } from '@/lib/modules'
 
 export interface BillingOverview {
   subscription: SubscriptionState
@@ -59,7 +61,7 @@ export interface PlatformSubscriptionRow {
 
 export interface SubscriptionHistoryEntry {
   id: number
-  action: 'terms' | 'paid_until' | 'manual_payment' | 'assign_payment'
+  action: 'terms' | 'paid_until' | 'manual_payment' | 'assign_payment' | 'modules'
   before: Record<string, unknown> | null
   after: Record<string, unknown> | null
   reason: string
@@ -117,6 +119,17 @@ export function usePlatformBillingMutations() {
       meta: { silent: true },
       onSuccess: refresh,
     }),
+    /** Adds, re-prices or removes an add-on. Access changes at once, the price from the next renewal. */
+    setModule: useMutation({
+      mutationFn: ({ uuid, module, ...input }: { uuid: string; module: Module; enabled: boolean; price_kes: number | null; reason: string }) =>
+        api.put(`/platform/schools/${uuid}/modules/${module}`, input),
+      meta: { silent: true },
+      onSuccess: (_data, { uuid }) => {
+        refresh()
+        // The menu must follow when it is the school this superadmin has open.
+        if (session.actingSchool?.uuid === uuid) session.emit('modules-changed')
+      },
+    }),
     assignPayment: useMutation({
       mutationFn: ({ id, ...input }: { id: number; school_uuid: string; reason: string }) => api.post(`/platform/payments/${id}/assign`, input),
       meta: { silent: true },
@@ -125,4 +138,4 @@ export function usePlatformBillingMutations() {
   }
 }
 
-export const formatKes = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `KES ${value.toLocaleString('en-KE')}`)
+export { formatKes } from '@/lib/format'

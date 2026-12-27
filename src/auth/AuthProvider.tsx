@@ -3,8 +3,29 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/errors'
 import { session, type ActingSchool } from '@/lib/api/session'
-import type { LoginResponse, User } from '@/lib/api/types'
+import type { LoginResponse, PlatformSchool, User } from '@/lib/api/types'
 import { AuthContext, deviceFields, NotAnAdminError, type AuthContextValue, type AuthStatus, type LoginInput } from './context'
+
+/**
+ * The school a superadmin has open is remembered on the device, and its add-ons
+ * may have changed since (/auth/me knows nothing about it). Any failure keeps
+ * what we had: the API still refuses what the school does not have.
+ */
+async function refreshActingSchool(): Promise<ActingSchool | null> {
+  const acting = session.actingSchool
+  if (!acting) return null
+  try {
+    const schools = await api.get<PlatformSchool[]>('/platform/schools', { query: { search: acting.slug }, raw: true })
+    const found = schools.find((school) => school.uuid === acting.uuid)
+    // Another school may have been opened meanwhile.
+    if (found && session.actingSchool?.uuid === acting.uuid) {
+      await session.setActingSchool({ uuid: found.uuid, slug: found.slug, name: found.name, modules: found.modules })
+    }
+  } catch {
+    // Kept as it was.
+  }
+  return session.actingSchool
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -27,6 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await becomeGuest()
         return
       }
+      // Before the pages render, so none is hidden or shown by an old answer.
+      if (me.is_platform_admin) setActingSchool(await refreshActingSchool())
       setUser(me)
       setStatus('authenticated')
     } catch (error) {
@@ -64,10 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser((current) => (current ? { ...current, must_change_password: true } : current)),
     )
     const offSubscription = session.on('subscription-required', () => void loadMe())
+    const offModules = session.on('modules-changed', () => void loadMe())
     return () => {
       offUnauthorized()
       offPassword()
       offSubscription()
+      offModules()
     }
   }, [becomeGuest, loadMe])
 
@@ -140,9 +165,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       school: isPlatformAdmin
-        ? actingSchool && { slug: actingSchool.slug, name: actingSchool.name }
+        ? actingSchool && { slug: actingSchool.slug, name: actingSchool.name, modules: actingSchool.modules }
         : user?.school
-          ? { slug: user.school.slug, name: user.school.name }
+          ? { slug: user.school.slug, name: user.school.name, modules: user.school.modules }
           : null,
       isPlatformAdmin,
       mustChangePassword: user?.must_change_password ?? false,

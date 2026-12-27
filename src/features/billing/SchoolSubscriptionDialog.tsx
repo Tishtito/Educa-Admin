@@ -10,10 +10,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError, errorMessage } from '@/lib/api/errors'
 import type { SubscriptionState } from '@/lib/api/types'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { describeModuleChange, moduleSetting, priceWith, settingChanged, settingPrice } from './addOns'
+import { ModuleFields, PriceBreakdown, RemoveModuleDialog } from './ModuleFields'
 import { formatKes, usePlatformBillingMutations, useSchoolSubscription, type SubscriptionHistoryEntry } from './api'
 
 /**
- * Superadmin only: a school's price, cycle and paid-until date, recording a
+ * Superadmin only: a school's price, cycle, paid-until date and add-ons, recording a
  * cash or bank payment, and the history of every change with its reason.
  */
 export function SchoolSubscriptionDialog({ school, onClose }: { school: { uuid: string; name: string }; onClose: () => void }) {
@@ -37,8 +39,8 @@ function Editor({
   history: SubscriptionHistoryEntry[]
   onClose: () => void
 }) {
-  const { updateSubscription, recordPayment } = usePlatformBillingMutations()
-  const [tab, setTab] = useState<'terms' | 'payment' | 'history'>('terms')
+  const { updateSubscription, recordPayment, setModule } = usePlatformBillingMutations()
+  const [tab, setTab] = useState<'terms' | 'modules' | 'payment' | 'history'>('terms')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const [price, setPrice] = useState(subscription.price_kes?.toString() ?? '')
@@ -49,8 +51,11 @@ function Editor({
   const [reference, setReference] = useState('')
   const [paidAt, setPaidAt] = useState('')
   const [reason, setReason] = useState('')
+  const currentFinance = moduleSetting(subscription, 'finance')
+  const [finance, setFinance] = useState(currentFinance)
+  const [removing, setRemoving] = useState(false)
 
-  const busy = updateSubscription.isPending || recordPayment.isPending
+  const busy = updateSubscription.isPending || recordPayment.isPending || setModule.isPending
 
   function fail(error: unknown) {
     if (error instanceof ApiError && error.isValidation) {
@@ -61,12 +66,24 @@ function Editor({
     }
   }
 
+  function submitModules() {
+    setErrors({})
+    if (!settingChanged(currentFinance, finance)) return void toast.info('Nothing has changed.')
+    if (finance.enabled) return void submit()
+    // Asked here, before the confirmation, so confirming never fails on it.
+    if (reason.trim().length < 3) return setErrors({ reason: 'Say why, for the record.' })
+    setRemoving(true)
+  }
+
   async function submit() {
     setErrors({})
     try {
       if (tab === 'payment') {
         await recordPayment.mutateAsync({ uuid: school.uuid, amount_kes: Number(amount), reference, paid_at: paidAt || undefined, reason })
         toast.success(`Payment of ${formatKes(Number(amount))} recorded for ${school.name}.`)
+      } else if (tab === 'modules') {
+        await setModule.mutateAsync({ uuid: school.uuid, module: 'finance', enabled: finance.enabled, price_kes: settingPrice(finance), reason })
+        toast.success(finance.enabled ? `Finance saved for ${school.name}.` : `Finance removed from ${school.name}.`)
       } else {
         await updateSubscription.mutateAsync({
           uuid: school.uuid,
@@ -98,18 +115,19 @@ function Editor({
       }
       submitLabel={tab === 'payment' ? 'Record payment' : 'Save'}
       busy={busy}
-      onSubmit={() => (tab === 'history' ? onClose() : void submit())}
+      onSubmit={() => (tab === 'history' ? onClose() : tab === 'modules' ? submitModules() : void submit())}
       wide
     >
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap">
           <TabsTrigger value="terms">Price and dates</TabsTrigger>
+          <TabsTrigger value="modules">Modules</TabsTrigger>
           <TabsTrigger value="payment">Record a payment</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
 
         <TabsContent value="terms" className="grid gap-4 pt-2 sm:grid-cols-2">
-          <Field label="Price per cycle (KES)" htmlFor="sub-price" error={errors.price_kes} hint="Leave empty until agreed: the school cannot pay until it is set.">
+          <Field label="Base price per cycle (KES)" htmlFor="sub-price" error={errors.price_kes} hint="Leave empty until agreed: the school cannot pay until it is set.">
             <Input id="sub-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
           </Field>
           <Field label="Cycle length (months)" htmlFor="sub-cycle" error={errors.cycle_months} hint="4 is about a term; 12 a year.">
@@ -121,6 +139,20 @@ function Editor({
           <Field label="Free trial" htmlFor="sub-trial" hint="Shown to the school as a trial until its first payment.">
             <Switch id="sub-trial" checked={isTrial} onCheckedChange={setIsTrial} />
           </Field>
+          <div className="sm:col-span-2">
+            <PriceBreakdown subscription={subscription} />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="modules" className="grid gap-4 pt-2">
+          <ModuleFields module="finance" value={finance} onChange={setFinance} error={errors.price_kes} idPrefix="sub" />
+          <PriceBreakdown subscription={subscription} />
+          {settingChanged(currentFinance, finance) && (
+            <p className="text-sm text-muted-foreground">
+              Access changes at once.{' '}
+              {subscription.price_kes ? `From the next renewal a cycle costs ${formatKes(priceWith(subscription, 'finance', finance))}.` : 'The school cannot pay until its base price is set.'}
+            </p>
+          )}
         </TabsContent>
 
         <TabsContent value="payment" className="grid gap-4 pt-2 sm:grid-cols-2">
@@ -160,6 +192,7 @@ function Editor({
           <Input id="sub-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       )}
+      <RemoveModuleDialog module="finance" schoolName={school.name} open={removing} onOpenChange={setRemoving} onConfirm={submit} />
     </FormDialog>
   )
 }
@@ -169,9 +202,11 @@ const actionLabel: Record<SubscriptionHistoryEntry['action'], string> = {
   paid_until: 'Dates changed',
   manual_payment: 'Payment recorded',
   assign_payment: 'Paybill payment assigned',
+  modules: 'Add-ons changed',
 }
 
-function describeChange({ before, after }: SubscriptionHistoryEntry): string {
+function describeChange({ action, before, after }: SubscriptionHistoryEntry): string {
+  if (action === 'modules') return describeModuleChange(before, after)
   if (!before || !after) return ''
   return (['price_kes', 'cycle_months', 'paid_until', 'is_trial', 'credit_kes'] as const)
     .filter((key) => before[key] !== after[key])

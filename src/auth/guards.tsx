@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { WifiOffIcon } from 'lucide-react'
+import { PackageIcon, WifiOffIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FullScreenLoader } from '@/components/data/FullScreenLoader'
+import { EmptyState } from '@/components/data/QueryState'
+import { hasModule, moduleNames, type Module } from '@/lib/modules'
 import type { Permission } from '@/lib/permissions'
 import { useAuth } from './useAuth'
 
@@ -51,4 +53,23 @@ export function RequirePermission({
   const { can } = useAuth()
   if (!can(...(Array.isArray(permission) ? permission : [permission]))) return <Navigate to={fallback} replace />
   return children ?? <Outlet />
+}
+
+/**
+ * Pages of an add-on the school must have, superadmins included (the API
+ * refuses them too). Says so instead of redirecting: whoever followed a link
+ * here, or had the page open when it was removed, should know why.
+ */
+export function RequireModule({ module, children }: { module: Module; children?: ReactNode }) {
+  const { school } = useAuth()
+  if (hasModule(school, module)) return children ?? <Outlet />
+
+  const name = moduleNames[module]
+  return (
+    <EmptyState
+      icon={<PackageIcon />}
+      title={`${school?.name ?? 'Your school'} does not have ${name}`}
+      description={`${name} is an optional add-on. Ask Elimu Pass to add it. Anything recorded before is kept.`}
+    />
+  )
 }

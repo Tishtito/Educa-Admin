@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Building2Icon, CheckIcon, CopyIcon, LogInIcon, MailCheckIcon, PlusIcon, SearchIcon, WalletIcon } from 'lucide-react'
+import { Building2Icon, CheckIcon, CopyIcon, LogInIcon, MailCheckIcon, PencilIcon, PlusIcon, SearchIcon, WalletIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/useAuth'
+import { NO_MODULE, settingPrice } from '@/features/billing/addOns'
+import { ModuleFields } from '@/features/billing/ModuleFields'
 import { SchoolSubscriptionDialog } from '@/features/billing/SchoolSubscriptionDialog'
 import { ConfirmDialog } from '@/components/data/ConfirmDialog'
 import { Field } from '@/components/data/Field'
@@ -20,8 +22,11 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api/errors'
+import type { PlatformSchool } from '@/lib/api/types'
 import { showFormError } from '@/lib/forms'
+import { moduleName } from '@/lib/modules'
 import { usePlatformSchoolMutations, usePlatformSchools, type CreatedSchool } from '../api'
+import { EditSchoolDialog } from '../components/EditSchoolDialog'
 
 export function SchoolsPage() {
   const schools = usePlatformSchools()
@@ -31,13 +36,14 @@ export function SchoolsPage() {
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreatedSchool | null>(null)
+  const [editing, setEditing] = useState<PlatformSchool | null>(null)
   const [billing, setBilling] = useState<{ uuid: string; name: string } | null>(null)
 
   return (
     <>
       <PageHeader
         title="Schools"
-        description="Every school on the platform. Open one to work as its administrator, set its subscription, or suspend it (which signs everyone out)."
+        description="Every school on the platform. Open one to work as its administrator, edit its details and add-ons, set its subscription, or suspend it (which signs everyone out)."
         actions={
           <Button onClick={() => setCreating(true)}>
             <PlusIcon /> New school
@@ -62,6 +68,7 @@ export function SchoolsPage() {
                     <TableHead>Code</TableHead>
                     <TableHead>County</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Add-ons</TableHead>
                     <TableHead className="text-right" />
                   </TableRow>
                 </TableHeader>
@@ -74,6 +81,7 @@ export function SchoolsPage() {
                       <TableCell>
                         <Badge variant={school.status === 'active' ? 'secondary' : school.status === 'suspended' ? 'destructive' : 'outline'}>{school.status}</Badge>
                       </TableCell>
+                      <TableCell>{school.modules?.length ? school.modules.map(moduleName).join(', ') : '—'}</TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {school.status === 'onboarding' && (
                           <Button variant="ghost" size="sm" onClick={() => update.mutate({ uuid: school.uuid, status: 'active' }, { onSuccess: () => toast.success(`${school.name} is live.`) })}>
@@ -98,6 +106,9 @@ export function SchoolsPage() {
                             onConfirm={() => update.mutateAsync({ uuid: school.uuid, status: 'suspended' })}
                           />
                         )}
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(school)}>
+                          <PencilIcon /> Edit
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => setBilling({ uuid: school.uuid, name: school.name })}>
                           <WalletIcon /> Subscription
                         </Button>
@@ -106,7 +117,7 @@ export function SchoolsPage() {
                           size="sm"
                           disabled={school.status === 'suspended'}
                           onClick={async () => {
-                            await actAsSchool({ uuid: school.uuid, slug: school.slug, name: school.name })
+                            await actAsSchool({ uuid: school.uuid, slug: school.slug, name: school.name, modules: school.modules })
                             navigate('/')
                           }}
                         >
@@ -123,6 +134,7 @@ export function SchoolsPage() {
       </QueryState>
       {creating && <CreateSchoolDialog open onOpenChange={setCreating} onCreated={setCreated} />}
       <CreatedDialog result={created} onClose={() => setCreated(null)} />
+      {editing && <EditSchoolDialog school={editing} onClose={() => setEditing(null)} />}
       {billing && <SchoolSubscriptionDialog school={billing} onClose={() => setBilling(null)} />}
     </>
   )
@@ -164,6 +176,8 @@ function CreateSchoolDialog({
 }) {
   const { create } = usePlatformSchoolMutations()
   const [slugTouched, setSlugTouched] = useState(false)
+  const [finance, setFinance] = useState(NO_MODULE)
+  const [financeError, setFinanceError] = useState<string>()
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', slug: '', county: '', phone: '', admin_name: '', admin_username: 'admin', admin_email: '', send_invitation: true },
@@ -172,12 +186,14 @@ function CreateSchoolDialog({
   const { errors, isSubmitting } = form.formState
 
   async function submit(values: Values) {
+    setFinanceError(undefined)
     try {
       const result = await create.mutateAsync({
         name: values.name,
         slug: values.slug || undefined,
         county: values.county || null,
         phone: values.phone || null,
+        modules: finance.enabled ? [{ module: 'finance', price_kes: settingPrice(finance) }] : [],
         admin: {
           name: values.admin_name,
           username: values.admin_username,
@@ -189,6 +205,7 @@ function CreateSchoolDialog({
       onOpenChange(false)
     } catch (error) {
       showFormError(form, error, ['name', 'slug', 'county', 'phone'])
+      if (error instanceof ApiError) setFinanceError(error.field('modules.0.price_kes'))
       if (error instanceof ApiError && error.field('admin.email')) form.setError('admin_email', { message: error.field('admin.email') ?? '' })
     }
   }
@@ -237,6 +254,7 @@ function CreateSchoolDialog({
           <Switch id="ns-invite" checked={sendInvitation} onCheckedChange={(checked) => form.setValue('send_invitation', checked, { shouldValidate: form.formState.isSubmitted })} />
         </label>
       </div>
+      <ModuleFields module="finance" value={finance} onChange={setFinance} error={financeError} idPrefix="ns" />
     </FormDialog>
   )
 }

@@ -10,8 +10,10 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { errorMessage } from '@/lib/api/errors'
+import type { SubscriptionState } from '@/lib/api/types'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { WalletIcon } from 'lucide-react'
+import { addOnPrice, priceSummary } from '../addOns'
 import { formatKes, usePlatformBillingMutations, usePlatformPayments, usePlatformSubscriptions, type PlatformPayment } from '../api'
 import { SchoolSubscriptionDialog } from '../SchoolSubscriptionDialog'
 
@@ -73,7 +75,7 @@ function SchoolsTab() {
                     <TableHead>School</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Paid until</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead className="text-right">Price per cycle</TableHead>
                     <TableHead>Cycle</TableHead>
                     <TableHead className="text-right">Credit</TableHead>
                     <TableHead />
@@ -95,7 +97,9 @@ function SchoolsTab() {
                         {formatDate(subscription.paid_until)}
                         {subscription.status !== 'overdue' && <div className="text-xs text-muted-foreground">{subscription.days_left} days left</div>}
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">{subscription.price_kes ? formatKes(subscription.price_kes) : <span className="text-muted-foreground">Not set</span>}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <CyclePrice subscription={subscription} />
+                      </TableCell>
                       <TableCell>{subscription.cycle_months ? `${subscription.cycle_months} mo` : '—'}</TableCell>
                       <TableCell className="text-right">{subscription.credit_kes > 0 ? formatKes(subscription.credit_kes) : '—'}</TableCell>
                       <TableCell className="text-right">
@@ -112,6 +116,22 @@ function SchoolsTab() {
         }
       </QueryState>
       {editing && <SchoolSubscriptionDialog school={editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+/** The total a cycle costs, with what it is made of underneath when there are add-ons. */
+function CyclePrice({ subscription }: { subscription: SubscriptionState }) {
+  const { base, addOns, total } = priceSummary(subscription)
+
+  return (
+    <>
+      {total ? formatKes(total) : <span className="text-muted-foreground">Not set</span>}
+      {addOns.length > 0 && (
+        <div className="text-xs text-muted-foreground">
+          {[`Base ${base ? formatKes(base) : 'not set'}`, ...addOns.map((addOn) => `${addOn.name} ${addOn.price === null ? 'included' : addOnPrice(addOn.price)}`)].join(' + ')}
+        </div>
+      )}
     </>
   )
 }

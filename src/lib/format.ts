@@ -56,6 +56,13 @@ export function formatMoney(value: number | null | undefined): string {
   return `KSh ${money.format(value)}`
 }
 
+/** "KES 12,000", with cents only when there are some: "KES 12,000.50". */
+export function formatKes(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
+  const digits = Number.isInteger(value) ? 0 : 2
+  return `KES ${value.toLocaleString('en-KE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+}
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (!bytes) return '—'
   if (bytes < 1024) return `${bytes} B`

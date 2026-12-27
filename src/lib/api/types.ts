@@ -41,6 +41,8 @@ export interface School {
   logo_path: string | null
   timezone: string
   status: 'onboarding' | 'active' | 'suspended'
+  /** The add-ons it has, e.g. ["finance"]. Absent from an API older than add-ons. */
+  modules?: string[]
   /** Whether exams, marking, mark lists and report cards are open (Educa_Lara docs/billing.md). */
   subscription?: SubscriptionState
 }
@@ -54,11 +56,21 @@ export interface SubscriptionState {
   days_left: number
   is_trial: boolean
   cycle_months: number | null
-  /** Null until Elimu Pass sets the school's price. */
+  /** The base price, without add-ons. Null until Elimu Pass sets the school's price. */
   price_kes: number | null
+  /** What a cycle costs: base price and add-ons. Null while there is no base price. */
+  cycle_price_kes?: number | null
+  /** The add-ons and what each adds per cycle; null is included at no charge. */
+  modules?: SchoolModule[]
   credit_kes: number
   /** What renewing costs after credit; null when not priced. */
   amount_due_kes: number | null
+}
+
+export interface SchoolModule {
+  module: string
+  name: string
+  price_kes: number | null
 }
 
 export interface SubscriptionPayment {
@@ -460,7 +472,10 @@ export interface PlatformSchool {
   short_name: string | null
   slug: string
   county: string | null
+  phone: string | null
+  email: string | null
   status: School['status']
+  modules?: string[]
 }
 
 export interface QueueHealth {

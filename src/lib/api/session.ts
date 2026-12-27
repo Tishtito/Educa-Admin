@@ -9,6 +9,8 @@ export interface ActingSchool {
   uuid: string
   slug: string
   name: string
+  /** Its add-ons when it was opened; AuthProvider refreshes them. Absent when saved by an older version. */
+  modules?: string[]
 }
 
 interface SessionState {
@@ -16,7 +18,7 @@ interface SessionState {
   actingSchool: ActingSchool | null
 }
 
-type SessionEvent = 'unauthorized' | 'password-change-required' | 'subscription-required'
+type SessionEvent = 'unauthorized' | 'password-change-required' | 'subscription-required' | 'modules-changed'
 
 let state: SessionState = { token: null, actingSchool: null }
 const eventListeners = new Map<SessionEvent, Set<() => void>>()

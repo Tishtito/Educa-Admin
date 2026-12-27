@@ -11,11 +11,15 @@ import {
   UsersIcon,
   WalletIcon,
   GaugeIcon,
+  InboxIcon,
   LayoutDashboardIcon,
   LibraryIcon,
   SchoolIcon,
+  ReceiptTextIcon,
   SettingsIcon,
+  SlidersHorizontalIcon,
 } from 'lucide-react'
+import { hasModule, type Module } from '@/lib/modules'
 import type { Permission } from '@/lib/permissions'
 
 export interface NavItem {
@@ -26,6 +30,8 @@ export interface NavItem {
   permissions: Permission[]
   /** Needs a school (superadmins must have picked one). */
   tenant: boolean
+  /** An add-on the school must have, superadmins included. */
+  module?: Module
   /** Shown in the phone bottom bar. */
   primary?: boolean
   end?: boolean
@@ -62,6 +68,14 @@ export const navigation: NavSection[] = [
     ],
   },
   {
+    label: 'Finance',
+    items: [
+      { to: '/finance/structures', label: 'Fee structures', icon: ReceiptTextIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
+      { to: '/finance/approvals', label: 'Approvals', icon: InboxIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
+      { to: '/finance/setup', label: 'Finance set-up', icon: SlidersHorizontalIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
+    ],
+  },
+  {
     label: 'School set-up',
     items: [
       { to: '/setup/calendar', label: 'Calendar', icon: CalendarDaysIcon, permissions: ['manage_academic_calendar'], tenant: true },
@@ -80,3 +94,19 @@ export const navigation: NavSection[] = [
     ],
   },
 ]
+
+export interface NavViewer {
+  can: (...permissions: Permission[]) => boolean
+  isPlatformAdmin: boolean
+  school: { modules?: string[] } | null
+}
+
+/** The menu for this person and school. The start page is the first item of it. */
+export function visibleNavigation({ can, isPlatformAdmin, school }: NavViewer): NavSection[] {
+  const shown = (item: NavItem) =>
+    (item.permissions.length === 0 || can(...item.permissions)) &&
+    (!item.tenant || !isPlatformAdmin || school !== null || item.to === '/') &&
+    (!item.module || hasModule(school, item.module))
+
+  return navigation.map((section) => ({ ...section, items: section.items.filter(shown) })).filter((section) => section.items.length > 0)
+}

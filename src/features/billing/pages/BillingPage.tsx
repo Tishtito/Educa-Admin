@@ -12,7 +12,9 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, errorMessage } from '@/lib/api/errors'
 import type { SubscriptionPayment, SubscriptionState } from '@/lib/api/types'
+import { hasModule } from '@/lib/modules'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { addOnPrice, priceSummary } from '../addOns'
 import { formatKes, useBilling, usePaymentStatus, useStartMpesaPayment, type BillingOverview } from '../api'
 
 /** Settings → Subscription: what the school owes, paying with M-Pesa, and its payments. */
@@ -45,13 +47,19 @@ function StatusCard({ data }: { data: BillingOverview }) {
   const [paying, setPaying] = useState(false)
   const priced = subscription.amount_due_kes !== null
   const badge = statusBadge[subscription.status]
+  const price = priceSummary(subscription)
+  const locked = hasModule({ modules: price.addOns.map((a) => a.module) }, 'finance') ? 'exams, marking, report cards and finance' : 'exams, marking and report cards'
 
   const rows: [string, string][] = [
     ['Paid until', formatDate(subscription.paid_until)],
-    ['Days left', subscription.status === 'overdue' ? 'None: exams, marking and report cards are locked' : String(subscription.days_left)],
+    ['Days left', subscription.status === 'overdue' ? `None: ${locked} are locked` : String(subscription.days_left)],
     ['Renews for', subscription.cycle_months ? `${subscription.cycle_months} ${subscription.cycle_months === 1 ? 'month' : 'months'}` : '—'],
-    ['Price', priced ? formatKes(subscription.price_kes) : 'Not set yet'],
+    [price.addOns.length > 0 ? 'Base price' : 'Price', priced ? formatKes(price.base) : 'Not set yet'],
   ]
+  if (price.addOns.length > 0) {
+    rows.push(...price.addOns.map((addOn): [string, string] => [addOn.name, addOnPrice(addOn.price)]))
+    if (priced) rows.push(['Total', `${formatKes(price.total)} per cycle`])
+  }
   if (subscription.credit_kes > 0) rows.push(['Credit', formatKes(subscription.credit_kes)])
 
   return (
@@ -61,7 +69,7 @@ function StatusCard({ data }: { data: BillingOverview }) {
           Elimu Pass subscription <Badge variant={badge.variant}>{badge.label}</Badge>
         </CardTitle>
         <CardDescription>
-          Exams, marking, mark lists, report cards, timetables and teaching materials need an active subscription. Pupils, staff and set-up are always available.
+          Exams, marking, mark lists, report cards, timetables, teaching materials and add-ons need an active subscription. Pupils, staff and set-up are always available.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">

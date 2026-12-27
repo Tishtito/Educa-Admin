@@ -59,6 +59,13 @@ M-Pesa prompt or the Paybill. Superadmins set each school's price and cycle,
 extend or record payments, and assign unmatched Paybill payments under
 **Platform → Billing**.
 
+**Add-ons.** A school may also have optional modules; today there is one, Finance
+(school fees). Superadmins switch it on, with an optional price per cycle, when
+creating or editing a school or from its subscription. Menus and routes check it
+with `module` on the nav item and `RequireModule`; the API answers 403
+`module_required` without it. Finance pages are listed in
+`src/features/finance/routes.tsx`, and its rules in Educa_Lara `docs/finance.md`.
+
 `teacher` and `examiner` accounts are refused here by design.
 
 **Email.** Staff invitations, "Forgot your password?" and password-changed
@@ -84,12 +91,12 @@ here (`EDUCA_ADMIN_URL`); other staff's point to the portal.
 ```
 src/
   app/            router, providers, navigation, query client, service worker
-  auth/           session state, guards (RequireAuth, RequireRole, RequireSchool)
+  auth/           session state, guards (RequireAuth, RequirePermission, RequireModule, RequireSchool)
   lib/api/        fetch client, error type, TypeScript mirrors of API responses
   lib/            storage (Capacitor Preferences), downloads, CSV, formatting
   components/     shadcn/ui primitives and shared data components
   features/       one folder per area — api.ts hooks + pages + components
-    dashboard, exams, setup, people, settings, platform, reference
+    dashboard, exams, setup, people, finance, settings, platform, reference
 ```
 
 Conventions worth keeping:

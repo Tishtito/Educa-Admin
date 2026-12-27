@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { hasModule } from '@/lib/modules'
 import type { SubscriptionState } from '@/lib/api/types'
 import { formatDate } from '@/lib/format'
 import { formatKes } from './api'
@@ -69,7 +70,7 @@ function LockedCard({ subscription }: { subscription: SubscriptionState }) {
         </CardTitle>
         <CardDescription>
           {subscription.paid_until ? `It ended on ${formatDate(subscription.paid_until)}. ` : ''}
-          Exams, marking, mark lists, report cards, timetables and teaching materials are locked until it is renewed. Nothing has been deleted.
+          Exams, marking, mark lists, report cards, timetables{hasModule(school, 'finance') ? ', teaching materials and finance' : ' and teaching materials'} are locked until it is renewed. Nothing has been deleted.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2">
@@ -93,7 +94,7 @@ function LockedCard({ subscription }: { subscription: SubscriptionState }) {
 /** A strip under the header: trial or ending within a week (amber), lapsed (red). */
 export function SubscriptionBanner() {
   const subscription = useSubscription()
-  const { can } = useAuth()
+  const { can, school } = useAuth()
 
   if (!subscription) return null
 
@@ -104,7 +105,7 @@ export function SubscriptionBanner() {
 
   const what = subscription.is_trial ? 'Free trial' : 'Subscription'
   const message = overdue
-    ? `${what} ended on ${formatDate(subscription.paid_until)}. Exams, marking and report cards are locked.`
+    ? `${what} ended on ${formatDate(subscription.paid_until)}. Exams, marking${hasModule(school, 'finance') ? ', report cards and finance' : ' and report cards'} are locked.`
     : `${what}: ${subscription.days_left === 1 ? 'last day today' : `${subscription.days_left} days left`}, paid until ${formatDate(subscription.paid_until)}.`
 
   return (

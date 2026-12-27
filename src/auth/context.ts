@@ -23,7 +23,7 @@ export interface AuthContextValue {
   status: AuthStatus
   user: User | null
   /** For superadmins: the school chosen with the switcher. For everyone else: their own school. */
-  school: { slug: string; name: string } | null
+  school: { slug: string; name: string; modules?: string[] } | null
   isPlatformAdmin: boolean
   mustChangePassword: boolean
   /** Whether the user holds ANY of these permissions (the API's `can:`). Prefer this to role checks. */

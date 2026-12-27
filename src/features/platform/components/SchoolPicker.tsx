@@ -28,7 +28,7 @@ export function SchoolPicker({ onPicked }: { onPicked?: () => void }) {
               value={`${item.name} ${item.slug}`}
               disabled={item.status === 'suspended'}
               onSelect={async () => {
-                await actAsSchool({ uuid: item.uuid, slug: item.slug, name: item.name })
+                await actAsSchool({ uuid: item.uuid, slug: item.slug, name: item.name, modules: item.modules })
                 onPicked?.()
               }}
             >
