@@ -129,7 +129,7 @@ function PickPupilThenRefund({ onClose }: { onClose: () => void }) {
   function next() {
     if (!pupilId) return setError('Choose the pupil.')
     if (!account.data) return
-    if (canRefund(account.data)) setConfirmed(true)
+    if (canRefund({ account: account.data })) setConfirmed(true)
     else setError(
         waitingRefunds(account.data) > 0
           ? `Everything held for ${account.data.student.full_name} is already in a request waiting for approval.`

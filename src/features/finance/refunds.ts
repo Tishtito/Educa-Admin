@@ -1,7 +1,7 @@
 import { sum, toCents } from './money'
-import type { PaymentDetail, Sponsor, StudentAccount } from './types'
+import type { PaymentDetail, SponsorDetail, StudentAccount } from './types'
 
-export type RefundOf = { account: StudentAccount } | { payment: PaymentDetail } | { sponsor: Sponsor }
+export type RefundOf = { account: StudentAccount } | { payment: PaymentDetail } | { sponsor: SponsorDetail }
 
 /** Something that can be given back, and how much of it there is. */
 interface RefundOption {
@@ -32,11 +32,12 @@ function pupilOptions(account: StudentAccount): RefundOption[] {
   ].filter((o) => o.cents > 0)
 }
 
-export const canRefund = (account: StudentAccount) => pupilOptions(account).length > 0
-
 export function refundOptions(of: RefundOf): RefundOption[] {
   if ('account' in of) return pupilOptions(of.account)
-  if ('sponsor' in of) return [{ key: 'sponsor', label: 'Held for the sponsor', cents: toCents(of.sponsor.held), waiting: 0, body: { source: 'sponsor', fee_sponsor_id: of.sponsor.id } }]
+  if ('sponsor' in of) {
+    const waiting = toCents(of.sponsor.refunds_waiting)
+    return [{ key: 'sponsor', label: 'Held for the sponsor', cents: Math.max(0, toCents(of.sponsor.held) - waiting), waiting, body: { source: 'sponsor', fee_sponsor_id: of.sponsor.id } }]
+  }
   return [{ key: 'unidentified', label: `Unidentified on ${of.payment.number}`, cents: toCents(of.payment.unidentified), waiting: 0, body: { source: 'unidentified', fee_payment_id: of.payment.id } }]
 }
 
@@ -52,3 +53,5 @@ export function refundPayee(of: RefundOf): string {
   if ('sponsor' in of) return of.sponsor.name
   return of.payment.payer_name ?? ''
 }
+
+export const canRefund = (of: RefundOf) => refundOptions(of).some((option) => option.cents > 0)

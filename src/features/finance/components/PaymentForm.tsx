@@ -17,7 +17,7 @@ import { placeErrors } from '../formErrors'
 import { receiptMethodLabel } from '../labels'
 import { usePaymentMutations, useSponsor, useSponsors } from '../ledgerApi'
 import { formatCents, parseCents } from '../money'
-import { fieldsOf, isWhatWasSent, needsReference, paymentErrors, paymentInput, paymentParts, type PaymentDraft } from '../payment'
+import { fieldsOf, needsReference, paymentErrors, paymentInput, paymentParts, type PaymentDraft } from '../payment'
 import { apiPickErrors, apiShareErrors, centsOfPicks, fillInOrder, picksOf, sponsorCharges, type Picks, type ShareDraft, type ShareErrors } from '../shares'
 import type { Guardian, PayerType } from '../types'
 import { useShares } from '../useShares'
@@ -92,8 +92,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
     try {
       const payment = await record.mutateAsync(input)
       setSaved(true)
-      if (isWhatWasSent(input, payment)) toast.success(`Receipt ${payment.number} recorded.`)
-      else toast.warning(`An earlier try had already been saved as receipt ${payment.number}. What you changed after that was not. Check the receipt.`, { duration: 15_000 })
+      toast.success(`Receipt ${payment.number} recorded.`)
       // After React has dropped the unsaved-changes guard.
       setTimeout(() => navigate(`/finance/payments/${payment.id}`, { replace: true }))
     } catch (error) {

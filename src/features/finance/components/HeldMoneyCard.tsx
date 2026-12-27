@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, formatKes } from '@/lib/format'
 import { useHeldPayments } from '../ledgerApi'
-import { sum, toCents } from '../money'
+import { formatCents, toCents } from '../money'
+import { canRefund } from '../refunds'
 import type { PaymentSplit, SponsorDetail } from '../types'
 import { AllocationDialog } from './AllocationDialog'
 import { RefundDialog } from './RefundDialog'
@@ -16,10 +17,10 @@ import { RefundDialog } from './RefundDialog'
 export function HeldMoneyCard({ sponsor }: { sponsor: SponsorDetail }) {
   const { can } = useAuth()
   const manage = can('record_fee_payments')
-  const { pending, error, held } = useHeldPayments(sponsor, sponsor.held > 0)
+  const { pending, error, held } = useHeldPayments(sponsor.id, sponsor.held > 0)
   const [open, setOpen] = useState<PaymentSplit | 'refund' | null>(null)
   if (sponsor.held <= 0 && open === null) return null
-  const missing = !pending && !error && sum(held.map((h) => toCents(h.split.prepaid))) < toCents(sponsor.held)
+  const waiting = toCents(sponsor.refunds_waiting)
 
   return (
     <Card className="mb-4">
@@ -53,16 +54,8 @@ export function HeldMoneyCard({ sponsor }: { sponsor: SponsorDetail }) {
             ))}
           </ul>
         )}
-        {missing && (
-          <p className="text-xs text-muted-foreground">
-            Some of it is on payments not listed here. Find them under{' '}
-            <Link to="/finance/payments" className="font-medium underline underline-offset-2">
-              Payments
-            </Link>
-            .
-          </p>
-        )}
-        {manage && (
+        {waiting > 0 && <p className="text-xs text-muted-foreground">{formatCents(waiting)} of it is waiting for approval to be refunded.</p>}
+        {manage && canRefund({ sponsor }) && (
           <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setOpen('refund')}>
             Refund
           </Button>

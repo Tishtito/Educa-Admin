@@ -1,7 +1,7 @@
 import { allocationChoices } from './allocation'
 import { creditable, creditableDocuments } from './notes'
 import { canRefund, refundOptions, waitingRefunds } from './refunds'
-import type { FeeDocument, PaymentAllocation, PaymentDetail, PaymentSplit, StudentAccount } from './types'
+import type { FeeDocument, PaymentAllocation, PaymentDetail, PaymentSplit, SponsorDetail, StudentAccount } from './types'
 
 const amani = { id: 1, full_name: 'Amani', assessment_no: null, class_name: null }
 const allocation = (id: number, amount: number, change: Partial<PaymentAllocation>): PaymentAllocation => ({
@@ -34,7 +34,13 @@ it('does not offer money another request is waiting for', () => {
   } as unknown as StudentAccount
   expect(refundOptions({ account }).map((o) => [o.key, o.cents, o.waiting])).toEqual([['prepayment', 600_25, 400_25]])
   expect(waitingRefunds(account)).toBe(2_400_25)
-  expect(canRefund({ ...account, summary: { ...account.summary, prepaid: 400.25 } })).toBe(false)
+  expect(canRefund({ account: { ...account, summary: { ...account.summary, prepaid: 400.25 } } })).toBe(false)
+})
+
+it('takes a sponsor’s waiting refunds off what is held', () => {
+  const sponsor = (held: number, refunds_waiting: number) => ({ id: 4, name: 'The County', held, refunds_waiting }) as SponsorDetail
+  expect(refundOptions({ sponsor: sponsor(1000, 250.5) })[0]).toMatchObject({ cents: 749_50, waiting: 250_50, body: { source: 'sponsor', fee_sponsor_id: 4 } })
+  expect(canRefund({ sponsor: sponsor(1000, 1000) })).toBe(false)
 })
 
 it('credits paid charges too, and lists a bill still owed first', () => {

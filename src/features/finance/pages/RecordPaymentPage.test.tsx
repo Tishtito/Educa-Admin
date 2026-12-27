@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { toast } from 'sonner'
 import { RecordPaymentPage } from './RecordPaymentPage'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 
@@ -24,7 +24,7 @@ const account = (student: typeof amani, lines: ReturnType<typeof line>[]) => {
     open_lines: lines, deposits: [], pending_refunds: [],
   }
 }
-const sponsor = { id: 4, name: 'The County', contact_name: null, phone: null, email: null, is_active: true, in_use: true, owed: 6000, paid: 1000, balance: 5000, held: 0 }
+const sponsor = { id: 4, name: 'The County', contact_name: null, phone: null, email: null, is_active: true, in_use: true, owed: 6000, paid: 1000, balance: 5000, held: 0, refunds_waiting: 0 }
 
 /** The payment as the API answers it, for what was sent. */
 const recorded = (body: Record<string, unknown>) => ({
@@ -144,7 +144,7 @@ describe('recording a payment', () => {
     expect(sent[0].body.splits).toEqual([{ student_id: 1, amount: 3000, allocations: [{ line_id: 12, amount: 3000 }] }])
   }, 20_000)
 
-  it('sends the same key when a try got no answer, and says so when the first one had been saved', async () => {
+  it('sends the same key when a try got no answer, and shows what the API says of a changed one', async () => {
     const user = userEvent.setup()
     let first: Record<string, unknown> | null = null
     const { sent, router } = renderAt('/finance/payments/new?student=1', (body) => {
@@ -171,15 +171,14 @@ describe('recording a payment', () => {
     await record()
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('already recorded as receipt RCT-2026-0070')))
 
-    // The amount put back, but a reference added: the API answers with the first one.
+    // Put back as it was: the API answers with the first one.
     await user.type(screen.getByLabelText('Amount (KES)'), '{Backspace}0')
-    await user.type(screen.getByLabelText('Reference (optional)'), 'Slip 9')
     await record()
     await waitFor(() => expect(router.state.location.pathname).toBe('/finance/payments/70'))
     expect(sent[0].body.client_key).toMatch(/^[0-9a-f-]{36}$/)
     expect(new Set(sent.map((s) => s.body.client_key)).size).toBe(1)
     expect(sent.map((s) => s.body.amount)).toEqual([1000, 1005, 1000])
-    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('What you changed after that was not'), expect.anything())
+    expect(toast.success).toHaveBeenCalledWith('Receipt RCT-2026-0070 recorded.')
   }, 20_000)
 
   it('puts a sponsor’s money on what they owe and holds the rest', async () => {

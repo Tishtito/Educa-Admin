@@ -302,6 +302,8 @@ export interface SponsorApplication {
 }
 
 export interface SponsorDetail extends Sponsor {
+  /** Of what is held, asked to be refunded and not decided. */
+  refunds_waiting: number
   applications: SponsorApplication[]
 }
 

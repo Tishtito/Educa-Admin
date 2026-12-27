@@ -53,7 +53,7 @@ function Account({ account }: { account: StudentAccount }) {
                 )}
               </>
             )}
-            {can('record_fee_payments') && canRefund(account) && (
+            {can('record_fee_payments') && canRefund({ account }) && (
               <Button variant="outline" onClick={() => setOpen('refund')}>
                 Refund
               </Button>

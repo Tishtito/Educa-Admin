@@ -1,7 +1,7 @@
 import type { PaymentInput } from './ledgerApi'
-import { fromCents, parseCents, sum, toCents } from './money'
+import { fromCents, parseCents, sum } from './money'
 import { applicationsInput, centsOfPicks, owed, pickErrors, shareErrors, shareSummary, splitsInput, type Charge, type Picks, type PupilCharges, type ShareDraft, type ShareErrors } from './shares'
-import type { Guardian, PayerType, PaymentDetail, ReceiptMethod } from './types'
+import type { Guardian, PayerType, ReceiptMethod } from './types'
 
 /** A payment as the form holds it. */
 export interface PaymentDraft {
@@ -37,26 +37,6 @@ export const fieldsOf: Record<keyof PaymentDraft, string[]> = {
   receivedOn: ['received_on'],
   notes: ['notes'],
   clientKey: [],
-}
-
-/**
- * Whether the payment answered is the one just sent. It is not when an earlier
- * try was saved without anybody hearing of it, and the form was changed since.
- */
-export const isWhatWasSent = (input: PaymentInput, payment: Pick<PaymentDetail, 'amount' | 'method' | 'received_on' | 'reference' | 'splits'>) => {
-  const shares = (rows: { id: number | undefined; amount: number }[]) =>
-    rows
-      .filter((r) => r.id !== undefined)
-      .map((r) => `${r.id}:${toCents(r.amount)}`)
-      .sort()
-      .join()
-  return (
-    toCents(payment.amount) === toCents(input.amount) &&
-    payment.method === input.method &&
-    payment.received_on === input.received_on &&
-    (payment.reference ?? '') === (input.reference ?? '') &&
-    shares(payment.splits.map((s) => ({ id: s.student?.id, amount: s.amount }))) === shares((input.splits ?? []).map((s) => ({ id: s.student_id, amount: s.amount })))
-  )
 }
 
 export interface PaymentParts {

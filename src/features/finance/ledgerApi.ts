@@ -257,26 +257,23 @@ const paymentQuery = (id: number) => ({
 
 export const usePayment = (id: number) => useQuery(paymentQuery(id))
 
-/**
- * A sponsor's payments that still hold money. The API cannot list payments by
- * sponsor, so they are found by the payer's name.
- */
-export function useHeldPayments(sponsor: { id: number; name: string }, enabled: boolean) {
+/** A sponsor's payments that still hold money. */
+export function useHeldPayments(sponsorId: number, enabled: boolean) {
   const payments = useQuery({
-    queryKey: ['finance', 'payments', 'of-sponsor', sponsor.name],
-    queryFn: ({ signal }) => requestPage<Payment>('/finance/payments', { query: { q: sponsor.name, status: 'recorded', per_page: 100 }, signal }),
+    queryKey: ['finance', 'payments', 'of-sponsor', sponsorId],
+    queryFn: ({ signal }) => requestPage<Payment>('/finance/payments', { query: { fee_sponsor_id: sponsorId, status: 'recorded', per_page: 200 }, signal }),
     enabled,
   })
-  const details = useQueries({ queries: (payments.data?.data ?? []).filter((p) => p.payer_type === 'sponsor').map((p) => paymentQuery(p.id)) })
+  const details = useQueries({ queries: (payments.data?.data ?? []).map((p) => paymentQuery(p.id)) })
   return {
     pending: payments.isPending || details.some((d) => d.isPending),
     error: payments.error ?? details.find((d) => d.error)?.error ?? null,
-    held: details.flatMap((d) => (d.data?.splits ?? []).filter((s) => s.sponsor?.id === sponsor.id && s.prepaid > 0).map((split) => ({ payment: d.data!, split }))),
+    held: details.flatMap((d) => (d.data?.splits ?? []).filter((s) => s.sponsor?.id === sponsorId && s.prepaid > 0).map((split) => ({ payment: d.data!, split }))),
   }
 }
 
 export interface PaymentInput {
-  /** The same key again answers with the payment already recorded, so a request that got no answer can be repeated. */
+  /** The same key again answers with the payment already recorded, so a request that got no answer can be repeated. Anything changed since is a 409. */
   client_key: string
   payer_type: PayerType
   guardian_id?: number
