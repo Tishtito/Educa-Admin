@@ -8,7 +8,7 @@ import { FormDialog } from '@/components/data/FormDialog'
 import { ErrorPanel } from '@/components/data/QueryState'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { moduleSetting, settingChanged, settingPrice, type ModuleSetting } from '@/features/billing/addOns'
+import { moduleSetting, settingChanged, settingError, settingPrice, type ModuleSetting } from '@/features/billing/addOns'
 import { usePlatformBillingMutations, useSchoolSubscription } from '@/features/billing/api'
 import { ModuleFields, RemoveModuleDialog } from '@/features/billing/ModuleFields'
 import { ApiError } from '@/lib/api/errors'
@@ -55,6 +55,8 @@ export function EditSchoolDialog({ school, onClose }: { school: PlatformSchool; 
   const moduleChanged = current !== null && finance !== null && settingChanged(current, finance)
 
   function submit(values: Values) {
+    // Said beside the field.
+    if (finance && settingError(finance)) return
     if (moduleChanged && values.reason.length < 3) {
       form.setError('reason', { message: 'Say why, for the record.' })
       return

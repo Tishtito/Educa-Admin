@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError, errorMessage } from '@/lib/api/errors'
 import type { SubscriptionState } from '@/lib/api/types'
 import { formatDate, formatDateTime } from '@/lib/format'
-import { describeModuleChange, moduleSetting, priceWith, settingChanged, settingPrice } from './addOns'
+import { describeModuleChange, moduleSetting, priceError, priceWith, settingChanged, settingError, settingPrice, typedPrice, wholeShillings } from './addOns'
 import { ModuleFields, PriceBreakdown, RemoveModuleDialog } from './ModuleFields'
 import { formatKes, usePlatformBillingMutations, useSchoolSubscription, type SubscriptionHistoryEntry } from './api'
 
@@ -76,19 +76,24 @@ function Editor({
   }
 
   async function submit() {
+    // Said beside the fields already; sending would store another amount, or none.
+    if (tab === 'terms' && priceError(price, 'zero')) return
+    if (tab === 'modules' && settingError(finance)) return
+    if (tab === 'terms' && wholeShillings(cycle) === null) return setErrors({ cycle_months: 'Enter whole months.' })
+    if (tab === 'payment' && (amount === '' || priceError(amount, 'zero'))) return setErrors({ amount_kes: 'Enter the amount paid.' })
     setErrors({})
     try {
       if (tab === 'payment') {
-        await recordPayment.mutateAsync({ uuid: school.uuid, amount_kes: Number(amount), reference, paid_at: paidAt || undefined, reason })
-        toast.success(`Payment of ${formatKes(Number(amount))} recorded for ${school.name}.`)
+        await recordPayment.mutateAsync({ uuid: school.uuid, amount_kes: (wholeShillings(amount) ?? 0), reference, paid_at: paidAt || undefined, reason })
+        toast.success(`Payment of ${formatKes((wholeShillings(amount) ?? 0))} recorded for ${school.name}.`)
       } else if (tab === 'modules') {
         await setModule.mutateAsync({ uuid: school.uuid, module: 'finance', enabled: finance.enabled, price_kes: settingPrice(finance), reason })
         toast.success(finance.enabled ? `Finance saved for ${school.name}.` : `Finance removed from ${school.name}.`)
       } else {
         await updateSubscription.mutateAsync({
           uuid: school.uuid,
-          price_kes: price === '' ? null : Number(price),
-          cycle_months: Number(cycle),
+          price_kes: wholeShillings(price),
+          cycle_months: wholeShillings(cycle) ?? 0,
           paid_until: paidUntil,
           is_trial: isTrial,
           reason,
@@ -119,19 +124,19 @@ function Editor({
       wide
     >
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-        <TabsList className="h-auto max-w-full flex-wrap">
-          <TabsTrigger value="terms">Price and dates</TabsTrigger>
-          <TabsTrigger value="modules">Modules</TabsTrigger>
-          <TabsTrigger value="payment">Record a payment</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+        <TabsList className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="terms" className="h-7 flex-none">Price and dates</TabsTrigger>
+          <TabsTrigger value="modules" className="h-7 flex-none">Modules</TabsTrigger>
+          <TabsTrigger value="payment" className="h-7 flex-none">Record a payment</TabsTrigger>
+          <TabsTrigger value="history" className="h-7 flex-none">History</TabsTrigger>
         </TabsList>
 
         <TabsContent value="terms" className="grid gap-4 pt-2 sm:grid-cols-2">
-          <Field label="Base price per cycle (KES)" htmlFor="sub-price" error={errors.price_kes} hint="Leave empty until agreed: the school cannot pay until it is set.">
-            <Input id="sub-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
+          <Field label="Base price per cycle (KES)" htmlFor="sub-price" error={priceError(price, 'Leave empty until a price is agreed.') ?? errors.price_kes} hint="Leave empty until agreed: the school cannot pay until it is set.">
+            <Input id="sub-price" inputMode="numeric" value={price} onChange={(e) => setPrice(typedPrice(e.target.value))} />
           </Field>
           <Field label="Cycle length (months)" htmlFor="sub-cycle" error={errors.cycle_months} hint="4 is about a term; 12 a year.">
-            <Input id="sub-cycle" inputMode="numeric" value={cycle} onChange={(e) => setCycle(e.target.value.replace(/\D/g, ''))} />
+            <Input id="sub-cycle" inputMode="numeric" value={cycle} onChange={(e) => setCycle(typedPrice(e.target.value))} />
           </Field>
           <Field label="Paid until" htmlFor="sub-until" error={errors.paid_until} hint="The last day the school may use exams. Change it to extend a trial or give time.">
             <Input id="sub-until" type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />
@@ -147,7 +152,7 @@ function Editor({
         <TabsContent value="modules" className="grid gap-4 pt-2">
           <ModuleFields module="finance" value={finance} onChange={setFinance} error={errors.price_kes} idPrefix="sub" />
           <PriceBreakdown subscription={subscription} />
-          {settingChanged(currentFinance, finance) && (
+          {settingChanged(currentFinance, finance) && !settingError(finance) && (
             <p className="text-sm text-muted-foreground">
               Access changes at once.{' '}
               {subscription.price_kes ? `From the next renewal a cycle costs ${formatKes(priceWith(subscription, 'finance', finance))}.` : 'The school cannot pay until its base price is set.'}
@@ -156,8 +161,8 @@ function Editor({
         </TabsContent>
 
         <TabsContent value="payment" className="grid gap-4 pt-2 sm:grid-cols-2">
-          <Field label="Amount (KES)" htmlFor="pay-amount" error={errors.amount_kes} hint="Credited like an M-Pesa payment: each full price adds a cycle.">
-            <Input id="pay-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+          <Field label="Amount (KES)" htmlFor="pay-amount" error={priceError(amount, 'Enter the amount paid.') ?? errors.amount_kes} hint="Credited like an M-Pesa payment: each full price adds a cycle.">
+            <Input id="pay-amount" inputMode="numeric" value={amount} onChange={(e) => setAmount(typedPrice(e.target.value))} />
           </Field>
           <Field label="Reference" htmlFor="pay-ref" error={errors.reference} hint="Bank reference, cheque number or receipt.">
             <Input id="pay-ref" value={reference} onChange={(e) => setReference(e.target.value)} />

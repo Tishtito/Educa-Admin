@@ -84,11 +84,11 @@ function MaterialsBrowser({ levels }: { levels: Level[] }) {
             resetPage()
           }}
         >
-          <TabsList className="h-auto max-w-full flex-wrap">
+          <TabsList className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
             {levels.map((l) => {
               const count = summary.data?.levels.find((s) => s.id === l.id)?.count
               return (
-                <TabsTrigger key={l.id} value={String(l.id)} className="gap-1.5">
+                <TabsTrigger key={l.id} value={String(l.id)} className="h-7 flex-none gap-1.5">
                   {l.name}
                   {count !== undefined && <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">{count}</span>}
                 </TabsTrigger>

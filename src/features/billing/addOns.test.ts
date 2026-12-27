@@ -1,5 +1,5 @@
 import { formatKes } from '@/lib/format'
-import { describeModuleChange, moduleSetting, priceSummary, priceWith, settingChanged, settingPrice } from './addOns'
+import { describeModuleChange, moduleSetting, priceError, priceSummary, priceWith, settingChanged, settingError, settingPrice, typedPrice, wholeShillings } from './addOns'
 
 const finance = (price_kes: number | null) => ({ module: 'finance', name: 'Finance', price_kes })
 
@@ -59,4 +59,21 @@ it('shows cents only when there are some', () => {
   expect(formatKes(12000)).toBe('KES 12,000')
   expect(formatKes(12000.5)).toBe('KES 12,000.50')
   expect(formatKes(null)).toBe('—')
+})
+
+describe('typed prices', () => {
+  it('never turns cents into thousands', () => {
+    expect(typedPrice('KES 1500.50')).toBe('1500.50')
+    expect(wholeShillings('1500.50')).toBeNull()
+    expect(wholeShillings('1,500')).toBe(1500)
+    expect(priceError('1500.50', 'zero')).toBe('Enter whole shillings, without cents.')
+    expect(priceError('', 'zero')).toBeUndefined()
+  })
+
+  it('says how to make an add-on free, and does not take a mistake for free', () => {
+    expect(settingError({ enabled: true, price: '0' })).toBe('Leave empty for free.')
+    expect(settingError({ enabled: false, price: '0' })).toBeUndefined()
+    // Otherwise the form would say "nothing has changed" instead of showing the mistake.
+    expect(settingChanged({ enabled: true, price: '' }, { enabled: true, price: '1500.50' })).toBe(true)
+  })
 })

@@ -21,7 +21,24 @@ export function priceSummary(subscription: Pick<SubscriptionState, 'price_kes' |
 /** A null price means the add-on is included at no charge. */
 export const addOnPrice = (price: number | null) => (price === null ? 'Included' : formatKes(price))
 
-/** An add-on as the forms hold it: the price as typed, digits only. */
+/** Keeps what was typed readable. The point stays: dropping it would turn 1500.50 into 150050. */
+export const typedPrice = (text: string) => text.replace(/[^\d.,]/g, '')
+
+/** Subscriptions are priced in whole shillings. Null when empty or not a whole number. */
+export function wholeShillings(text: string): number | null {
+  const clean = text.replace(/,/g, '')
+  return /^\d+$/.test(clean) ? Number(clean) : null
+}
+
+/** What is wrong with a typed price; empty is allowed, and means what the field's hint says. */
+export function priceError(text: string, whenZero: string): string | undefined {
+  if (text === '') return undefined
+  const price = wholeShillings(text)
+  if (price === null) return 'Enter whole shillings, without cents.'
+  return price === 0 ? whenZero : undefined
+}
+
+/** An add-on as the forms hold it: the price as typed. */
 export interface ModuleSetting {
   enabled: boolean
   price: string
@@ -34,11 +51,13 @@ export function moduleSetting(subscription: Pick<SubscriptionState, 'modules'>, 
   return found ? { enabled: true, price: found.price_kes?.toString() ?? '' } : NO_MODULE
 }
 
-export const settingPrice = ({ enabled, price }: ModuleSetting): number | null => (enabled && price !== '' ? Number(price) : null)
+export const settingPrice = ({ enabled, price }: ModuleSetting): number | null => (enabled ? wholeShillings(price) : null)
+
+export const settingError = ({ enabled, price }: ModuleSetting) => (enabled ? priceError(price, 'Leave empty for free.') : undefined)
 
 /** Whether saving would change anything. The price of an add-on that is off does not count. */
 export function settingChanged(before: ModuleSetting, after: ModuleSetting): boolean {
-  return before.enabled !== after.enabled || settingPrice(before) !== settingPrice(after)
+  return before.enabled !== after.enabled || settingPrice(before) !== settingPrice(after) || settingError(after) !== undefined
 }
 
 /** What a cycle would cost with this setting; null while there is no base price. */

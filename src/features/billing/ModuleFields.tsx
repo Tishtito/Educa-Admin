@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import type { SubscriptionState } from '@/lib/api/types'
 import { formatKes } from '@/lib/format'
 import { moduleNames, type Module } from '@/lib/modules'
-import { addOnPrice, priceSummary, type ModuleSetting } from './addOns'
+import { addOnPrice, priceSummary, settingError, typedPrice, type ModuleSetting } from './addOns'
 
 const about: Record<Module, string> = { finance: 'School fees: fee structures, invoices, payments and arrears.' }
 
@@ -35,8 +35,8 @@ export function ModuleFields({
         <Switch id={id} checked={value.enabled} onCheckedChange={(enabled) => onChange({ ...value, enabled })} />
       </label>
       {value.enabled && (
-        <Field label={`${moduleNames[module]} price per cycle (KES)`} htmlFor={`${id}-price`} error={error} hint="Added to the base price. Leave empty to include it at no charge.">
-          <Input id={`${id}-price`} inputMode="numeric" className="sm:max-w-48" value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value.replace(/\D/g, '') })} />
+        <Field label={`${moduleNames[module]} price per cycle (KES)`} htmlFor={`${id}-price`} error={settingError(value) ?? error} hint="Added to the base price. Leave empty to include it at no charge.">
+          <Input id={`${id}-price`} inputMode="decimal" className="sm:max-w-48" value={value.price} onChange={(e) => onChange({ ...value, price: typedPrice(e.target.value) })} />
         </Field>
       )}
     </div>

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { Building2Icon, CheckIcon, CopyIcon, LogInIcon, MailCheckIcon, PencilIcon, PlusIcon, SearchIcon, WalletIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/useAuth'
-import { NO_MODULE, settingPrice } from '@/features/billing/addOns'
+import { NO_MODULE, settingError, settingPrice } from '@/features/billing/addOns'
 import { ModuleFields } from '@/features/billing/ModuleFields'
 import { SchoolSubscriptionDialog } from '@/features/billing/SchoolSubscriptionDialog'
 import { ConfirmDialog } from '@/components/data/ConfirmDialog'
@@ -187,6 +187,8 @@ function CreateSchoolDialog({
 
   async function submit(values: Values) {
     setFinanceError(undefined)
+    // Said beside the field.
+    if (settingError(finance)) return
     try {
       const result = await create.mutateAsync({
         name: values.name,
