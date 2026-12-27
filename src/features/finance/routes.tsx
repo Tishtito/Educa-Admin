@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 import { page } from '@/app/lazyPage'
 import { RequireModule, RequirePermission } from '@/auth/guards'
 
@@ -16,7 +16,7 @@ export const financeRoutes: RouteObject = {
     </RequirePermission>
   ),
   children: [
-    { index: true, element: <Navigate to="/finance/structures" replace /> },
+    { index: true, ...page(() => import('./pages/OverviewPage'), 'OverviewPage') },
     { path: 'invoices', ...page(() => import('./pages/InvoicesPage'), 'InvoicesPage') },
     {
       element: <RequirePermission permission="issue_fee_invoices" fallback="/finance/invoices" />,
@@ -36,6 +36,13 @@ export const financeRoutes: RouteObject = {
     },
     { path: 'payments/:paymentId', ...page(() => import('./pages/PaymentPage'), 'PaymentPage') },
     { path: 'refunds', ...page(() => import('./pages/RefundsPage'), 'RefundsPage') },
+    { path: 'pupils/:studentId', ...page(() => import('./pages/PupilAccountPage'), 'PupilAccountPage') },
+    { path: 'scholarships/:tab?', ...page(() => import('./pages/ScholarshipsPage'), 'ScholarshipsPage') },
+    { path: 'scholarships/sponsors/:sponsorId', ...page(() => import('./pages/SponsorPage'), 'SponsorPage') },
+    { path: 'arrears', ...page(() => import('./pages/ArrearsPage'), 'ArrearsPage') },
+    { path: 'arrears/notices', ...page(() => import('./pages/NoticesPage'), 'NoticesPage') },
+    { path: 'revenue', ...page(() => import('./pages/RevenuePage'), 'RevenuePage') },
+    { path: 'statements', ...page(() => import('./pages/StatementsPage'), 'StatementsPage') },
     { path: 'structures', ...page(() => import('./pages/FeeStructuresPage'), 'FeeStructuresPage') },
     {
       element: <RequirePermission permission="manage_fee_structures" fallback="/finance/structures" />,

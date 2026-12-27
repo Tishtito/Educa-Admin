@@ -11,15 +11,11 @@ import { formatDateTime, formatKes } from '@/lib/format'
 import { useApprovals } from '../api'
 import { ApprovalActions } from '../components/ApprovalActions'
 import { Pager } from '../components/Pager'
+import { subjectPath } from '../approvals'
 import { approvalStatus, approvalTypeLabel } from '../labels'
 import type { ApprovalStatus, ApprovalType, FinanceApproval } from '../types'
 
 const ALL = 'all'
-
-/** Where the full record is. Types whose pages do not exist yet have none. */
-const subjectPath: Partial<Record<ApprovalType, (id: number) => string>> = {
-  structure: (id) => `/finance/structures/${id}`,
-}
 
 const empty: Record<ApprovalStatus, string> = {
   pending: 'Nothing is waiting for approval',
@@ -97,7 +93,7 @@ export function ApprovalsPage() {
 }
 
 function ApprovalCard({ approval }: { approval: FinanceApproval }) {
-  const path = subjectPath[approval.type]?.(approval.subject_id)
+  const path = subjectPath(approval)
   const badge = approvalStatus[approval.status]
   const pupil = approval.student && [approval.student.full_name, approval.student.class_name].filter(Boolean).join(', ')
 
@@ -109,13 +105,9 @@ function ApprovalCard({ approval }: { approval: FinanceApproval }) {
           {approval.status !== 'pending' && <Badge variant={badge.variant}>{badge.label}</Badge>}
         </div>
         <div className="font-medium">
-          {path ? (
-            <Link to={path} className="underline-offset-2 hover:underline">
-              {approval.title}
-            </Link>
-          ) : (
-            approval.title
-          )}
+          <Link to={path} className="underline-offset-2 hover:underline">
+            {approval.title}
+          </Link>
           {approval.amount !== null && <span className="font-normal tabular-nums"> · {formatKes(approval.amount)}</span>}
         </div>
         {pupil && <div>{pupil}</div>}

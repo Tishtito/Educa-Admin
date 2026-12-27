@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { FeesCard } from '@/features/finance/components/FeesCard'
 import { useAcademicYears, useClasses } from '@/features/reference/api'
 import { errorMessage } from '@/lib/api/errors'
 import type { Student, StudentResult, StudentStatus } from '@/lib/api/types'
@@ -129,6 +130,7 @@ function StudentProfile({ student }: { student: Student }) {
               </ul>
             </CardContent>
           </Card>
+          <FeesCard studentId={student.id} />
           <Card className="border-destructive/30">
             <CardHeader>
               <CardTitle className="text-base">Admitted by mistake?</CardTitle>

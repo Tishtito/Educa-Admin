@@ -20,7 +20,7 @@ describe('add-ons', () => {
 
   it('shows finance only with both the module and the permission', () => {
     const has = { modules: ['finance'] }
-    expect(links(viewer(['view_finance'], has))).toContain('/finance/structures')
+    expect(links(viewer(['view_finance'], has))).toContain('/finance')
     expect(links(viewer(['view_finance'], { modules: [] })).filter((to) => to.startsWith('/finance'))).toEqual([])
     expect(links(viewer(['view_students'], has)).filter((to) => to.startsWith('/finance'))).toEqual([])
   })
@@ -32,7 +32,7 @@ describe('add-ons', () => {
   })
 
   it('starts a bursar on finance, or on settings when the school has no finance', () => {
-    expect(links(viewer(['view_finance'], { modules: ['finance'] }))[0]).toBe('/finance/structures')
+    expect(links(viewer(['view_finance'], { modules: ['finance'] }))[0]).toBe('/finance')
     expect(links(viewer(['view_finance'], { modules: [] }))).toEqual(['/settings'])
   })
 })

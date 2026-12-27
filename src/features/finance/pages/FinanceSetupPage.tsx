@@ -7,6 +7,7 @@ import { GuardiansPanel } from '../components/GuardiansPanel'
 import { OptionalItemsPanel } from '../components/OptionalItemsPanel'
 import { PupilCategoriesPanel } from '../components/PupilCategoriesPanel'
 import { PupilsPanel } from '../components/PupilsPanel'
+import { SettingsPanel } from '../components/SettingsPanel'
 
 /** Add a tab by adding a line. Its value is the last part of the address. */
 const tabs: { value: string; label: string; panel: ComponentType }[] = [
@@ -15,6 +16,7 @@ const tabs: { value: string; label: string; panel: ComponentType }[] = [
   { value: 'pupils', label: 'Pupils', panel: PupilsPanel },
   { value: 'optional-items', label: 'Optional items', panel: OptionalItemsPanel },
   { value: 'guardians', label: 'Guardians', panel: GuardiansPanel },
+  { value: 'settings', label: 'Settings', panel: SettingsPanel },
 ]
 
 /**
@@ -30,7 +32,7 @@ export function FinanceSetupPage() {
 
   return (
     <>
-      <PageHeader title="Finance set-up" description="The fee types you charge, which pupils board or belong to a category, who takes optional items, and who is billed." />
+      <PageHeader title="Finance set-up" description="The fee types you charge, which pupils board or belong to a category, who takes optional items, who is billed, and how to pay." />
       <Tabs value={active.value} onValueChange={(value) => navigate({ pathname: `/finance/setup/${value}`, search })} className="mb-4">
         <TabsList className="h-auto max-w-full flex-wrap justify-start">
           {tabs.map((t) => (
