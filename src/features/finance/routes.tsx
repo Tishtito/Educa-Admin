@@ -17,6 +17,25 @@ export const financeRoutes: RouteObject = {
   ),
   children: [
     { index: true, element: <Navigate to="/finance/structures" replace /> },
+    { path: 'invoices', ...page(() => import('./pages/InvoicesPage'), 'InvoicesPage') },
+    {
+      element: <RequirePermission permission="issue_fee_invoices" fallback="/finance/invoices" />,
+      children: [
+        { path: 'invoices/run', ...page(() => import('./pages/InvoiceTermPage'), 'InvoiceTermPage') },
+        { path: 'invoices/opening-balances', ...page(() => import('./pages/OpeningBalancesPage'), 'OpeningBalancesPage') },
+      ],
+    },
+    { path: 'invoices/:documentId', ...page(() => import('./pages/InvoicePage'), 'InvoicePage') },
+    { path: 'payments', ...page(() => import('./pages/PaymentsPage'), 'PaymentsPage') },
+    {
+      element: <RequirePermission permission="record_fee_payments" fallback="/finance/payments" />,
+      children: [
+        { path: 'payments/new', ...page(() => import('./pages/RecordPaymentPage'), 'RecordPaymentPage') },
+        { path: 'payments/import', ...page(() => import('./pages/PaymentImportPage'), 'PaymentImportPage') },
+      ],
+    },
+    { path: 'payments/:paymentId', ...page(() => import('./pages/PaymentPage'), 'PaymentPage') },
+    { path: 'refunds', ...page(() => import('./pages/RefundsPage'), 'RefundsPage') },
     { path: 'structures', ...page(() => import('./pages/FeeStructuresPage'), 'FeeStructuresPage') },
     {
       element: <RequirePermission permission="manage_fee_structures" fallback="/finance/structures" />,

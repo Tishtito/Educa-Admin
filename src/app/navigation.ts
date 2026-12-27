@@ -7,7 +7,10 @@ import {
   CalendarRangeIcon,
   ClipboardListIcon,
   ContactIcon,
+  FileTextIcon,
+  HandCoinsIcon,
   IdCardIcon,
+  Undo2Icon,
   UsersIcon,
   WalletIcon,
   GaugeIcon,
@@ -70,6 +73,9 @@ export const navigation: NavSection[] = [
   {
     label: 'Finance',
     items: [
+      { to: '/finance/invoices', label: 'Invoices', icon: FileTextIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
+      { to: '/finance/payments', label: 'Payments', icon: HandCoinsIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
+      { to: '/finance/refunds', label: 'Refunds', icon: Undo2Icon, permissions: ['view_finance'], tenant: true, module: 'finance' },
       { to: '/finance/structures', label: 'Fee structures', icon: ReceiptTextIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
       { to: '/finance/approvals', label: 'Approvals', icon: InboxIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },
       { to: '/finance/setup', label: 'Finance set-up', icon: SlidersHorizontalIcon, permissions: ['view_finance'], tenant: true, module: 'finance' },

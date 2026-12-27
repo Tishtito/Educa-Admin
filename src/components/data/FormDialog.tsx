@@ -32,6 +32,8 @@ export function FormDialog({
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
+            // React passes this on to a form the dialog was opened from.
+            event.stopPropagation()
             onSubmit()
           }}
           className="grid max-h-[85dvh] gap-4"

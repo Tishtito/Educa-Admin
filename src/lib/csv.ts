@@ -161,3 +161,16 @@ export function rowsToRecords(
   })
   return { records, mapped }
 }
+
+/**
+ * Rows as CSV for spreadsheets. Text starting like a formula is neutralised,
+ * since names are user input; numbers are left alone so they still add up.
+ */
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  const cell = (value: string | number | null | undefined) => {
+    if (value === null || value === undefined) return ''
+    const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value)
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n')
+}

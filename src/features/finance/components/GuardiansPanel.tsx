@@ -18,11 +18,11 @@ import { Switch } from '@/components/ui/switch'
 import { ApiError, errorMessage } from '@/lib/api/errors'
 import { showFormError } from '@/lib/forms'
 import { cn } from '@/lib/utils'
-import { ClassSelect } from '@/features/exams/components/ClassSelect'
-import { useClasses, useCurrentAcademicYear } from '@/features/reference/api'
-import { useFeeProfiles, useGuardianMutations, useGuardians } from '../api'
+import { useGuardianMutations, useGuardians } from '../api'
 import type { Guardian } from '../types'
+import { GuardianPicker } from './GuardianPicker'
 import { Pager } from './Pager'
+import { PupilPicker } from './PupilPicker'
 
 /**
  * Who is billed. Guardians are read from the pupils' own records; the same
@@ -237,12 +237,8 @@ function GuardianDialog({ guardian, onClose }: { guardian: Guardian | null; onCl
 /** Picks the one to keep. Starts from the same phone, which is how duplicates are usually found. */
 function MergeDialog({ guardian, onClose }: { guardian: Guardian; onClose: () => void }) {
   const { merge } = useGuardianMutations()
-  const [search, setSearch] = useState(guardian.phone ?? guardian.name)
   const [into, setInto] = useState<Guardian | null>(null)
   const [error, setError] = useState<string>()
-  const q = useDeferredValue(search.trim())
-  const found = useGuardians({ q, page: 1 }, q !== '')
-  const others = (found.data?.data ?? []).filter((g) => g.id !== guardian.id)
 
   async function submit() {
     if (!into) return setError('Choose the guardian to keep.')
@@ -266,55 +262,17 @@ function MergeDialog({ guardian, onClose }: { guardian: Guardian; onClose: () =>
       busy={merge.isPending}
       onSubmit={() => void submit()}
     >
-      <Field label="Find the guardian to keep" htmlFor="merge-search" error={error}>
-        <Input id="merge-search" placeholder="Name or phone" value={search} onChange={(e) => (setSearch(e.target.value), setInto(null))} />
-      </Field>
-      {q !== '' && (
-        <QueryState query={found}>
-          {() =>
-            others.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nobody else matches. Try part of the name.</p>
-            ) : (
-              <ul className="max-h-64 divide-y overflow-y-auto rounded-lg border text-sm">
-                {others.map((g) => (
-                  <li key={g.id}>
-                    <button
-                      type="button"
-                      aria-pressed={into?.id === g.id}
-                      className={cn('w-full px-3 py-2 text-left hover:bg-muted', into?.id === g.id && 'bg-muted font-medium')}
-                      onClick={() => (setInto(g), setError(undefined))}
-                    >
-                      {g.name}
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {[g.phone, g.students.map((s) => s.full_name).join(', ') || 'no pupils'].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </QueryState>
-      )}
+      <GuardianPicker label="Find the guardian to keep" value={into} onPick={(g) => (setInto(g), setError(undefined))} excludeId={guardian.id} initialSearch={guardian.phone ?? guardian.name} error={error} />
     </FormDialog>
   )
 }
 
-/**
- * Chosen from a class list rather than the pupils search: a bursar may hold
- * finance permissions without view_students, and /finance/profiles needs only
- * view_finance.
- */
 function LinkPupilDialog({ guardian, onClose }: { guardian: Guardian; onClose: () => void }) {
   const { linkStudent } = useGuardianMutations()
-  const { current } = useCurrentAcademicYear()
-  const classes = useClasses()
-  const [classId, setClassId] = useState<number | null>(null)
   const [studentId, setStudentId] = useState<number | null>(null)
   const [relationship, setRelationship] = useState('')
   const [primary, setPrimary] = useState(true)
   const [errors, setErrors] = useState<{ student?: string; relationship?: string }>({})
-  const profiles = useFeeProfiles(current?.id ?? null, classId)
   const linked = guardian.students.map((s) => s.id)
 
   async function submit() {
@@ -333,39 +291,7 @@ function LinkPupilDialog({ guardian, onClose }: { guardian: Guardian; onClose: (
 
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title={`Link a pupil to ${guardian.name}`} submitLabel="Link" busy={linkStudent.isPending} onSubmit={() => void submit()}>
-      <Field label="Class">
-        <ClassSelect classes={(classes.data ?? []).filter((c) => c.is_active)} value={classId} onChange={(id) => (setClassId(id), setStudentId(null))} className="w-full" />
-      </Field>
-      {classId !== null && (
-        <Field label="Pupil" error={errors.student}>
-          <QueryState query={profiles}>
-            {(data) => (
-              <ul className="max-h-56 divide-y overflow-y-auto rounded-lg border text-sm">
-                {data.map(({ student }) => (
-                  <li key={student.id}>
-                    <button
-                      type="button"
-                      aria-pressed={studentId === student.id}
-                      disabled={linked.includes(student.id)}
-                      className={cn('flex w-full justify-between gap-2 px-3 py-2 text-left hover:bg-muted disabled:opacity-50', studentId === student.id && 'bg-muted font-medium')}
-                      onClick={() => (setStudentId(student.id), setErrors({}))}
-                    >
-                      {student.full_name}
-                      <span className="text-xs text-muted-foreground">{linked.includes(student.id) ? 'Linked' : student.assessment_no}</span>
-                    </button>
-                  </li>
-                ))}
-                {data.length === 0 && <li className="px-3 py-3 text-center text-xs text-muted-foreground">No pupils in this class this year.</li>}
-              </ul>
-            )}
-          </QueryState>
-        </Field>
-      )}
-      {classId === null && errors.student && (
-        <p className="text-xs text-destructive" role="alert">
-          {errors.student}
-        </p>
-      )}
+      <PupilPicker value={studentId} onPick={(s) => (setStudentId(s?.id ?? null), setErrors({}))} taken={linked} takenLabel="Linked" error={errors.student} />
       <Field label="Relationship (optional)" htmlFor="link-relationship" error={errors.relationship}>
         <Input id="link-relationship" placeholder="e.g. Mother" maxLength={40} value={relationship} onChange={(e) => setRelationship(e.target.value)} />
       </Field>
