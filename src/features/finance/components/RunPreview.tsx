@@ -58,7 +58,7 @@ export function PreviewRows({ rows, total }: { rows: InvoicePreviewRow[]; total:
                     <span className="font-medium">{row.student.full_name}</span>
                     <span className="block text-xs text-muted-foreground">{[row.student.class_name, row.aid > 0 && `${formatKes(row.aid)} covered by awards`].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <span className="tabular-nums">{formatKes(row.total)}</span>
+                  <span className="whitespace-nowrap tabular-nums">{formatKes(row.total)}</span>
                   <ChevronDownIcon className={cn('size-4 shrink-0 transition-transform', shown && 'rotate-180')} />
                 </button>
                 {shown && (
@@ -68,7 +68,7 @@ export function PreviewRows({ rows, total }: { rows: InvoicePreviewRow[]; total:
                         <span>
                           {line.description}, due {formatDate(line.due_on)}
                         </span>
-                        <span className="tabular-nums">{formatKes(line.amount)}</span>
+                        <span className="whitespace-nowrap tabular-nums">{formatKes(line.amount)}</span>
                       </li>
                     ))}
                   </ul>

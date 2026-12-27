@@ -47,6 +47,7 @@ function Structure({ id }: { id: number }) {
   const structure = useFeeStructure(id)
   const years = useAcademicYears()
   const [revision, setRevision] = useState(0)
+  const [refused, setRefused] = useState(false)
 
   return (
     <QueryState query={years}>
@@ -60,10 +61,26 @@ function Structure({ id }: { id: number }) {
                 years={yearList}
                 initialYearId={data.academic_year_id}
                 notice={<LastRejection structureId={data.id} />}
-                onSaved={() => setRevision((n) => n + 1)}
+                onSaved={() => {
+                  setRevision((n) => n + 1)
+                  // Saved but perhaps not submitted: show where it stands.
+                  void structure.refetch()
+                }}
+                onRefused={() => {
+                  setRefused(true)
+                  void structure.refetch()
+                }}
               />
             ) : (
-              <StructureView structure={data} years={yearList} />
+              <>
+                {refused && (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertTitle>Your last changes were not saved</AlertTitle>
+                    <AlertDescription>Somebody submitted or approved this structure while you were editing it. This is how it stands now. Make a new version to change an approved one.</AlertDescription>
+                  </Alert>
+                )}
+                <StructureView structure={data} years={yearList} />
+              </>
             )
           }
         </QueryState>
@@ -165,7 +182,7 @@ function StructureView({ structure, years }: { structure: FeeStructure; years: A
               <ItemsTable rows={rows} terms={terms} />
             </CardContent>
           </Card>
-          <TotalsCard items={structure.items} terms={terms} />
+          <TotalsCard items={structure.items} terms={terms} categoryName={(id) => structure.items.find((i) => i.fee_student_category_id === id)?.student_category_name ?? 'One category'} />
         </div>
         <Card>
           <CardHeader>

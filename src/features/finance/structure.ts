@@ -77,6 +77,7 @@ export const sumAmounts = (amounts: number[]) => amounts.reduce((cents, amount) 
 // ----------------------------------------------------------------- totals
 
 export interface ItemAmount {
+  fee_category_id: number | null
   term_id: number | null
   amount: number
   residence: Residence | null
@@ -84,50 +85,52 @@ export interface ItemAmount {
   is_optional: boolean
 }
 
-export interface FeeTotals {
-  /** What a day pupil with no pupil category pays. */
-  day: number
-  boarding: number
-  /** On top, only for pupils of a named category. */
-  category: number
-  /** On top, only for pupils who take them. */
-  optional: number
+/** Somebody who pays: a day or boarding pupil, in a pupil category or in none. */
+export interface Payer {
+  residence: Residence
+  categoryId: number | null
+}
+
+/**
+ * What this pupil is charged, optional items aside. An item for their category
+ * replaces the "every pupil" items of the same fee type and term.
+ */
+export function itemsFor(items: ItemAmount[], { residence, categoryId }: Payer): ItemAmount[] {
+  const theirs = items.filter((item) => !item.is_optional && (item.residence === null || item.residence === residence) && (item.fee_student_category_id === null || item.fee_student_category_id === categoryId))
+  const slot = (item: ItemAmount) => `${item.fee_category_id}:${item.term_id}`
+  const replaced = new Set(theirs.filter((item) => item.fee_student_category_id !== null).map(slot))
+  return theirs.filter((item) => item.fee_student_category_id !== null || !replaced.has(slot(item)))
+}
+
+const total = (items: ItemAmount[]) => sumAmounts(items.map((item) => item.amount))
+
+export interface TotalsColumn {
+  label: string
+  total: (items: ItemAmount[]) => number
 }
 
 /**
  * There is no single "total": day and boarding pupils pay different amounts,
- * and category and optional items are not for everybody. Adding every item up
- * would show a figure no family pays.
+ * and so do pupil categories. Each has its own column, and only when it says
+ * something. Optional items are on top, for the pupils who take them.
  */
-export function feeTotals(items: ItemAmount[]): FeeTotals {
-  const sum = (take: (item: ItemAmount) => boolean) => sumAmounts(items.filter(take).map((item) => item.amount))
-  const everyone = (item: ItemAmount) => !item.is_optional && item.fee_student_category_id === null
+export function totalsColumns(items: ItemAmount[], categoryName: (id: number) => string): TotalsColumn[] {
+  const required = items.filter((item) => !item.is_optional)
+  const split = required.some((item) => item.residence !== null)
+  const residences: [Residence, string][] = split
+    ? [
+        ['day', 'Day pupil'],
+        ['boarding', 'Boarder'],
+      ]
+    : [['day', 'Every pupil']]
+  const categories = [...new Set(required.map((item) => item.fee_student_category_id).filter(present))]
+  const column = (label: string, payer: Payer): TotalsColumn => ({ label, total: (of) => total(itemsFor(of, payer)) })
 
-  return {
-    day: sum((item) => everyone(item) && item.residence !== 'boarding'),
-    boarding: sum((item) => everyone(item) && item.residence !== 'day'),
-    category: sum((item) => !item.is_optional && item.fee_student_category_id !== null),
-    optional: sum((item) => item.is_optional),
-  }
-}
-
-export interface TotalsTable {
-  rows: { id: number; name: string; totals: FeeTotals }[]
-  year: FeeTotals
-  /** Which columns say something: day and boarding are one column when they do not differ. */
-  splitsResidence: boolean
-  hasCategory: boolean
-  hasOptional: boolean
-}
-
-export function totalsTable(items: ItemAmount[], terms: { id: number; name: string }[]): TotalsTable {
-  return {
-    rows: terms.map((term) => ({ id: term.id, name: term.name, totals: feeTotals(items.filter((item) => item.term_id === term.id)) })),
-    year: feeTotals(items),
-    splitsResidence: items.some((item) => item.residence !== null && !item.is_optional && item.fee_student_category_id === null),
-    hasCategory: items.some((item) => !item.is_optional && item.fee_student_category_id !== null),
-    hasOptional: items.some((item) => item.is_optional),
-  }
+  return [
+    ...residences.map(([residence, label]) => column(!split && categories.length > 0 ? 'Other pupils' : label, { residence, categoryId: null })),
+    ...categories.flatMap((categoryId) => residences.map(([residence, label]) => column(split ? `${categoryName(categoryId)}, ${label.toLowerCase()}` : categoryName(categoryId), { residence, categoryId }))),
+    ...(items.some((item) => item.is_optional) ? [{ label: 'Optional', total: (of: ItemAmount[]) => total(of.filter((item) => item.is_optional)) }] : []),
+  ]
 }
 
 /** Draft items as amounts; one still being typed counts as nothing. */

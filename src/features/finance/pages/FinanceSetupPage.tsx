@@ -34,7 +34,7 @@ export function FinanceSetupPage() {
     <>
       <PageHeader title="Finance set-up" description="The fee types you charge, which pupils board or belong to a category, who takes optional items, who is billed, and how to pay." />
       <Tabs value={active.value} onValueChange={(value) => navigate({ pathname: `/finance/setup/${value}`, search })} className="mb-4">
-        <TabsList className="h-auto max-w-full flex-wrap justify-start">
+        <TabsList className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
           {tabs.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="h-7 flex-none">
               {t.label}

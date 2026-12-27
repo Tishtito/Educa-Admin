@@ -51,12 +51,15 @@ export function StructureEditor({
   initialYearId,
   notice,
   onSaved,
+  onRefused,
 }: {
   structure: FeeStructure | null
   years: AcademicYear[]
   initialYearId: number | null
   notice?: React.ReactNode
   onSaved?: () => void
+  /** The API would not take it: somebody submitted, approved or deleted it meanwhile. */
+  onRefused?: () => void
 }) {
   const navigate = useNavigate()
   const { save, submit, remove } = useStructureMutations()
@@ -104,6 +107,7 @@ export function StructureEditor({
         toast.error(error.message)
       } else {
         toast.error(errorMessage(error))
+        if (error instanceof ApiError && error.isConflict) onRefused?.()
       }
       return null
     }
@@ -236,7 +240,7 @@ export function StructureEditor({
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Items</CardTitle>
-              <CardDescription>Each charge, the term it falls in and who pays it.</CardDescription>
+              <CardDescription>Each charge, the term it falls in and who pays it. One for a pupil category replaces the “every pupil” charge of the same fee type and term for those pupils.</CardDescription>
               <CardAction>
                 <Button size="sm" onClick={() => setEditing('new')} disabled={terms.length === 0}>
                   <PlusIcon /> Add item
@@ -274,7 +278,13 @@ export function StructureEditor({
               )}
             </CardContent>
           </Card>
-          {draft.items.length > 0 && <TotalsCard items={draftAmounts(draft.items)} terms={terms} />}
+          {draft.items.length > 0 && (
+            <TotalsCard
+              items={draftAmounts(draft.items)}
+              terms={terms}
+              categoryName={(id) => studentCategories.data?.find((c) => c.id === id)?.name ?? structure?.items.find((i) => i.fee_student_category_id === id)?.student_category_name ?? 'One category'}
+            />
+          )}
         </div>
 
         <TargetsCard draft={draft} onChange={change} error={targetError(errors)} />

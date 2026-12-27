@@ -1,27 +1,19 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatKes } from '@/lib/format'
-import { totalsTable, type FeeTotals, type ItemAmount } from '../structure'
+import { totalsColumns, type ItemAmount } from '../structure'
 
-/** What a family pays each term. Amounts not everybody pays have their own column. */
-export function TotalsCard({ items, terms }: { items: ItemAmount[]; terms: { id: number; name: string }[] }) {
-  const table = totalsTable(items, terms)
-  const columns: { label: string; value: (totals: FeeTotals) => number }[] = [
-    ...(table.splitsResidence
-      ? [
-          { label: 'Day pupil', value: (t: FeeTotals) => t.day },
-          { label: 'Boarder', value: (t: FeeTotals) => t.boarding },
-        ]
-      : [{ label: 'Every pupil', value: (t: FeeTotals) => t.day }]),
-    ...(table.hasCategory ? [{ label: 'Some categories', value: (t: FeeTotals) => t.category }] : []),
-    ...(table.hasOptional ? [{ label: 'Optional', value: (t: FeeTotals) => t.optional }] : []),
-  ]
+/** What a family pays each term. Pupils who pay differently have their own column. */
+export function TotalsCard({ items, terms, categoryName }: { items: ItemAmount[]; terms: { id: number; name: string }[]; categoryName: (id: number) => string }) {
+  const columns = totalsColumns(items, categoryName)
+  const hasOptional = items.some((item) => item.is_optional)
+  const rows = terms.map((term) => ({ id: term.id, name: term.name, items: items.filter((item) => item.term_id === term.id) }))
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Term totals</CardTitle>
-        {(table.hasCategory || table.hasOptional) && <CardDescription>Optional items and items for some pupil categories are on top, and only for the pupils they apply to.</CardDescription>}
+        {hasOptional && <CardDescription>Optional items are on top, only for the pupils who take them.</CardDescription>}
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
@@ -36,12 +28,12 @@ export function TotalsCard({ items, terms }: { items: ItemAmount[]; terms: { id:
             </TableRow>
           </TableHeader>
           <TableBody>
-            {table.rows.map((row) => (
+            {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell>{row.name}</TableCell>
                 {columns.map((column) => (
                   <TableCell key={column.label} className="text-right whitespace-nowrap tabular-nums">
-                    {formatKes(column.value(row.totals))}
+                    {formatKes(column.total(row.items))}
                   </TableCell>
                 ))}
               </TableRow>
@@ -50,7 +42,7 @@ export function TotalsCard({ items, terms }: { items: ItemAmount[]; terms: { id:
               <TableCell>Year</TableCell>
               {columns.map((column) => (
                 <TableCell key={column.label} className="text-right whitespace-nowrap tabular-nums">
-                  {formatKes(column.value(table.year))}
+                  {formatKes(column.total(items))}
                 </TableCell>
               ))}
             </TableRow>

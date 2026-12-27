@@ -22,7 +22,7 @@ const structure = (status: string) => ({
   ],
 })
 
-function renderAt(path: string, permissions: Permission[], status = 'draft') {
+function renderAt(path: string, permissions: Permission[], status = 'draft', approvedMeanwhile = false) {
   const sent: { method: string; path: string; body: unknown }[] = []
   let current = status
 
@@ -30,6 +30,10 @@ function renderAt(path: string, permissions: Permission[], status = 'draft') {
     const url = new URL(String(input)).pathname.replace(/^\/api/, '')
     if (init?.method !== 'GET') {
       sent.push({ method: init?.method ?? '', path: url, body: init?.body ? JSON.parse(String(init.body)) : null })
+      if (approvedMeanwhile) {
+        current = 'approved'
+        return json({ success: false, message: 'This structure is approved and cannot be edited.' }, 409)
+      }
       if (url.endsWith('/submit')) current = 'submitted'
       if (url.endsWith('/approve')) current = 'approved'
       return json({ data: structure(current) })
@@ -108,6 +112,17 @@ describe('FeeStructurePage', () => {
 
     expect(await screen.findByText('Approved')).toBeInTheDocument()
     expect(sent).toEqual([{ method: 'POST', path: '/finance/approvals/77/approve', body: { note: null } }])
+  })
+
+  it('stops looking like a draft when somebody approved it meanwhile, and says the changes were not saved', async () => {
+    const user = userEvent.setup()
+    const { sent } = renderAt('/finance/structures/5', ['manage_fee_structures'], 'draft', true)
+    await user.type(await screen.findByLabelText('Name'), ' new')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('Your last changes were not saved')).toBeInTheDocument()
+    expect(screen.getByText('Approved')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument()
+    expect(sent).toHaveLength(1)
   })
 
   it('is read-only for people who may only look', async () => {

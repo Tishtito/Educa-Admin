@@ -4,20 +4,20 @@ import {
   draftOf,
   emptyDraft,
   errorsOfItem,
-  feeTotals,
+  itemsFor,
   parseAmount,
   sameDraft,
   sumAmounts,
   targetError,
   toggleGrade,
-  totalsTable,
+  totalsColumns,
   type ItemAmount,
   type ItemDraft,
   type StructureDraft,
 } from './structure'
 import type { FeeStructure } from './types'
 
-const amount = (overrides: Partial<ItemAmount>): ItemAmount => ({ term_id: 1, amount: 1000, residence: null, fee_student_category_id: null, is_optional: false, ...overrides })
+const amount = (overrides: Partial<ItemAmount>): ItemAmount => ({ fee_category_id: 3, term_id: 1, amount: 1000, residence: null, fee_student_category_id: null, is_optional: false, ...overrides })
 
 const item = (overrides: Partial<ItemDraft> = {}): ItemDraft => ({
   key: 'a',
@@ -48,30 +48,45 @@ describe('amounts', () => {
 })
 
 describe('totals', () => {
-  const items = [
-    amount({ amount: 10000 }),
-    amount({ amount: 9000, residence: 'boarding' }),
-    amount({ amount: 500, residence: 'day' }),
-    amount({ amount: 700, fee_student_category_id: 9 }),
-    amount({ amount: 3000, is_optional: true }),
-    amount({ amount: 10000, term_id: 2 }),
-  ]
+  const terms = [1, 2]
+  const named = (id: number) => (id === 9 ? 'Staff children' : `Category ${id}`)
+  const table = (items: ItemAmount[]) => totalsColumns(items, named).map((c) => [c.label, ...terms.map((t) => c.total(items.filter((i) => i.term_id === t))), c.total(items)])
 
-  it('never adds what one family does not pay', () => {
-    expect(feeTotals(items.filter((i) => i.term_id === 1))).toEqual({ day: 10500, boarding: 19000, category: 700, optional: 3000 })
+  it('is one column when everybody pays the same', () => {
+    expect(table([amount({}), amount({ term_id: 2, amount: 0.5 })])).toEqual([['Every pupil', 1000, 0.5, 1000.5]])
   })
 
-  it('totals each term and the year, and splits day and boarding only when they differ', () => {
-    const terms = [
-      { id: 1, name: 'Term 1' },
-      { id: 2, name: 'Term 2' },
-      { id: 3, name: 'Term 3' },
+  it('splits day and boarding, and keeps optional items apart', () => {
+    const items = [amount({ amount: 10000 }), amount({ fee_category_id: 4, amount: 9000, residence: 'boarding' }), amount({ fee_category_id: 5, amount: 3000, is_optional: true })]
+    expect(table(items)).toEqual([
+      ['Day pupil', 10000, 0, 10000],
+      ['Boarder', 19000, 0, 19000],
+      ['Optional', 3000, 0, 3000],
+    ])
+  })
+
+  it('lets a category’s charge replace the one for every pupil, only for its fee type and term', () => {
+    const items = [
+      amount({ amount: 10000 }),
+      amount({ amount: 10000, term_id: 2 }),
+      amount({ fee_category_id: 4, amount: 2000 }),
+      amount({ amount: 5000, fee_student_category_id: 9 }),
     ]
-    const table = totalsTable(items, terms)
-    expect(table.rows.map((row) => row.totals.day)).toEqual([10500, 10000, 0])
-    expect(table.year.boarding).toBe(29000)
-    expect(table.splitsResidence).toBe(true)
-    expect(totalsTable([amount({})], terms)).toMatchObject({ splitsResidence: false, hasCategory: false, hasOptional: false })
+    expect(table(items)).toEqual([
+      ['Other pupils', 12000, 10000, 22000],
+      ['Staff children', 7000, 10000, 17000],
+    ])
+  })
+
+  it('replaces only for pupils the category’s charge applies to, and never with an optional item', () => {
+    const items = [
+      amount({ amount: 10000 }),
+      amount({ amount: 5000, fee_student_category_id: 9, residence: 'boarding' }),
+      amount({ amount: 100, fee_student_category_id: 9, is_optional: true }),
+    ]
+    expect(itemsFor(items, { residence: 'day', categoryId: 9 }).map((i) => i.amount)).toEqual([10000])
+    expect(itemsFor(items, { residence: 'boarding', categoryId: 9 }).map((i) => i.amount)).toEqual([5000])
+    expect(totalsColumns(items, named).map((c) => c.label)).toEqual(['Day pupil', 'Boarder', 'Staff children, day pupil', 'Staff children, boarder', 'Optional'])
   })
 })
 

@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDate, formatKes } from '@/lib/format'
 import { BackLink } from '../components/BackLink'
 import { Figure, FigureGrid } from '../components/Figure'
+import { HeldMoneyCard } from '../components/HeldMoneyCard'
 import { PupilLink } from '../components/PupilLink'
 import { SponsorDialog } from '../components/SponsorDialog'
 import { useSponsor, useSponsorMutations } from '../ledgerApi'
@@ -80,8 +81,10 @@ function SponsorView({ sponsor }: { sponsor: SponsorDetail }) {
           <Figure label="Taken on" value={sponsor.owed} />
           <Figure label="Paid" value={sponsor.paid} />
           <Figure label="Still owes" value={sponsor.balance} strong />
+          <Figure label="Held, paid ahead" value={sponsor.held} />
         </FigureGrid>
       </div>
+      <HeldMoneyCard sponsor={sponsor} />
       {sponsor.applications.length === 0 ? (
         <EmptyState title="Nothing taken on yet" description="Fees move to the sponsor when an award naming them is approved and the pupil is invoiced." />
       ) : (

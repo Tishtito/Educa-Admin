@@ -9,15 +9,16 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import { ApiError } from '@/lib/api/errors'
+import { ApiError, errorMessage } from '@/lib/api/errors'
 import { formatDate } from '@/lib/format'
+import { newUuid } from '@/lib/uuid'
 import { schoolToday } from '../dates'
-import { moneyError, placeErrors } from '../formErrors'
+import { placeErrors } from '../formErrors'
 import { receiptMethodLabel } from '../labels'
 import { usePaymentMutations, useSponsor, useSponsors } from '../ledgerApi'
 import { formatCents, parseCents } from '../money'
-import { paymentErrors, paymentInput, paymentParts, type PaymentDraft } from '../payment'
-import { apiPickErrors, apiShareErrors, centsOfPicks, fillInOrder, picksOf, sponsorCharges, type Picks, type ShareErrors } from '../shares'
+import { fieldsOf, isWhatWasSent, needsReference, paymentErrors, paymentInput, paymentParts, type PaymentDraft } from '../payment'
+import { apiPickErrors, apiShareErrors, centsOfPicks, fillInOrder, picksOf, sponsorCharges, type Picks, type ShareDraft, type ShareErrors } from '../shares'
 import type { Guardian, PayerType } from '../types'
 import { useShares } from '../useShares'
 import { ChargePicker } from './ChargePicker'
@@ -33,7 +34,7 @@ const FIELDS = ['amount', 'received_on', 'reference', 'method', 'payer_name', 'p
 export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian?: Guardian | null; pupilIds?: number[]; sponsorId?: number | null }) {
   const navigate = useNavigate()
   const { record } = usePaymentMutations()
-  const [form, setForm] = useState<PaymentDraft>({
+  const [form, setForm] = useState<PaymentDraft>(() => ({
     payerType: sponsorId ? 'sponsor' : known || !pupilIds ? 'guardian' : 'other',
     guardian: known ?? null,
     sponsorId: sponsorId ?? null,
@@ -44,9 +45,10 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
     amount: '',
     receivedOn: schoolToday(),
     notes: '',
-  })
+    clientKey: newUuid(),
+  }))
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [shareProblems, setShareProblems] = useState<ShareErrors>({})
+  const [shareProblems, setShareProblems] = useState<{ of: ShareDraft; amount: string; errors: ShareErrors } | null>(null)
   const [picks, setPicks] = useState<Picks | null>(null)
   const [pickProblems, setPickProblems] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
@@ -56,11 +58,18 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
   const sponsor = useSponsor(form.payerType === 'sponsor' ? form.sponsorId : null)
   const charges = sponsorCharges(sponsor.data?.applications ?? [])
   const cents = parseCents(form.amount) ?? 0
+  // Gone once the shares or the amount they come from change.
+  const shareErrors = shareProblems?.of === shares.draft && shareProblems.amount === form.amount ? shareProblems.errors : {}
   const guard = useUnsavedChangesGuard(!saved && (form.amount !== '' || form.reference !== ''), 'This payment has not been recorded.')
 
   const parts = { form, pupils: shares.pupils, shares: shares.draft, charges, picks }
   const summary = paymentParts(parts)
-  const set = (change: Partial<PaymentDraft>) => setForm((current) => ({ ...current, ...change }))
+  function set(change: Partial<PaymentDraft>) {
+    setForm((current) => ({ ...current, ...change }))
+    // What was wrong with a field says nothing about its new value.
+    const fixed = (Object.keys(change) as (keyof PaymentDraft)[]).flatMap((key) => fieldsOf[key])
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !fixed.includes(key))))
+  }
 
   function setPayerType(payerType: PayerType) {
     set({ payerType, guardian: null, sponsorId: null })
@@ -72,7 +81,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
   function check() {
     const found = paymentErrors(parts)
     setErrors(found.fields)
-    setShareProblems(found.shares)
+    setShareProblems({ of: shares.draft, amount: form.amount, errors: found.shares })
     setPickProblems(found.picks)
     if (Object.keys({ ...found.fields, ...found.shares, ...found.picks }).length === 0) setConfirming(true)
     else toast.error('Fix what is marked in red first.')
@@ -83,18 +92,22 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
     try {
       const payment = await record.mutateAsync(input)
       setSaved(true)
-      toast.success(`Receipt ${payment.number} recorded.`)
+      if (isWhatWasSent(input, payment)) toast.success(`Receipt ${payment.number} recorded.`)
+      else toast.warning(`An earlier try had already been saved as receipt ${payment.number}. What you changed after that was not. Check the receipt.`, { duration: 15_000 })
       // After React has dropped the unsaved-changes guard.
       setTimeout(() => navigate(`/finance/payments/${payment.id}`, { replace: true }))
     } catch (error) {
       if (error instanceof ApiError && error.isValidation) {
         const entries = Object.entries(error.fieldErrors)
         const isShare = (key: string) => key.startsWith('splits') || key.startsWith('sponsor_allocations')
-        setShareProblems(apiShareErrors(error.fieldErrors, input.splits ?? []))
+        setShareProblems({ of: shares.draft, amount: form.amount, errors: apiShareErrors(error.fieldErrors, input.splits ?? []) })
         setPickProblems(apiPickErrors('sponsor_allocations', error.fieldErrors, (input.sponsor_allocations ?? []).map((a) => a.application_id)))
         const others = entries.filter(([key]) => !isShare(key))
         setErrors(others.length > 0 || entries.length === 0 ? placeErrors(new ApiError(422, error.message, Object.fromEntries(others)), FIELDS) : {})
-      } else toast.error(moneyError(error, 'the payments list'))
+      } else if (error instanceof ApiError && !error.isConflict && (error.isNetwork || error.status >= 500)) {
+        // The client key makes a second try safe, whether or not the first was saved.
+        toast.error('No answer from the server, so the payment may or may not be saved. Press Record payment again when you are connected: it will not be recorded twice.', { duration: 15_000 })
+      } else toast.error(errorMessage(error))
     }
   }
 
@@ -189,7 +202,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
               <Field label="How it was paid" htmlFor="pay-method" error={errors.method}>
                 <ChoiceSelect id="pay-method" options={receiptMethodLabel} value={form.method} onChange={(method) => set({ method })} placeholder="Choose" />
               </Field>
-              <Field label="Reference" htmlFor="pay-reference" error={errors.reference} hint="M-Pesa code, slip or cheque number. It stops the same payment being recorded twice.">
+              <Field label={form.method === null || needsReference(form.method) ? 'Reference' : 'Reference (optional)'} htmlFor="pay-reference" error={errors.reference} hint={needsReference(form.method) || form.method === null ? 'M-Pesa code, slip or cheque number. It stops the same payment being recorded twice.' : undefined}>
                 <Input id="pay-reference" autoComplete="off" maxLength={120} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
               </Field>
               <Field label="Notes (optional)" htmlFor="pay-notes" error={errors.notes} className="grid gap-1.5 sm:col-span-2">
@@ -210,7 +223,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
           </CardHeader>
           <CardContent className="grid gap-3">
             {form.payerType !== 'sponsor' ? (
-              <PupilShares shares={shares} cents={cents} errors={shareProblems} suggestions={form.guardian?.students} />
+              <PupilShares shares={shares} cents={cents} errors={shareErrors} suggestions={form.guardian?.students} />
             ) : form.sponsorId === null ? (
               <p className="text-sm text-muted-foreground">Choose the sponsor first.</p>
             ) : (
@@ -224,7 +237,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
                     </Button>
                   ) : (
                     <>
-                      <ChargePicker charges={charges} picks={picks} errors={pickProblems} dateLabel="awarded" onPick={(id, text) => setPicks({ ...picks, [id]: text })} />
+                      <ChargePicker charges={charges} picks={picks} errors={pickProblems} dateLabel="awarded" onPick={(id, text) => (setPicks({ ...picks, [id]: text }), setPickProblems({}))} />
                       <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => (setPicks(null), setPickProblems({}))}>
                         Pay the oldest first instead
                       </Button>

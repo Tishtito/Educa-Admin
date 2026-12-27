@@ -6,6 +6,8 @@ const profile = (id: number, overrides: Partial<FeeProfile> = {}): FeeProfile =>
   residence: 'day',
   fee_student_category_id: null,
   is_set: true,
+  inherited_from: null,
+  has_left: false,
   ...overrides,
 })
 
@@ -21,5 +23,10 @@ describe('pupil fee profiles', () => {
     const pupils = [profile(1), profile(2, { is_set: false }), profile(3, { residence: 'boarding' })]
     const rows = changedRows(editAll({}, pupils, { residence: 'day' }), pupils)
     expect(rows.map((row) => row.student_id)).toEqual([2, 3])
+  })
+
+  it('keeps what was carried over from last year as this year’s, without retyping it', () => {
+    const carried = profile(4, { is_set: false, inherited_from: '2026', residence: 'boarding', fee_student_category_id: 7 })
+    expect(changedRows(editAll({}, [carried], {}), [carried])).toEqual([{ student_id: 4, residence: 'boarding', fee_student_category_id: 7 }])
   })
 })

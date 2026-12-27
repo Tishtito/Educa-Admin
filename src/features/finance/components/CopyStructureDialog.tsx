@@ -45,7 +45,7 @@ export function CopyStructureDialog({ structure, onClose, onCopied }: { structur
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Copy ${structure.name}`}
-      description="Makes a draft in another year with the same items. Terms are matched by number and due dates move with the year, so check them before submitting."
+      description="Makes a draft in another year with the same items. Terms are matched by number, due dates move with the year, and pupils keep the optional items they take. Before submitting, remove one-off charges such as caution money that returning pupils have already paid."
       submitLabel="Copy"
       busy={copy.isPending}
       onSubmit={() => void submit()}

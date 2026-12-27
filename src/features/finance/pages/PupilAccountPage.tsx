@@ -46,7 +46,7 @@ function Account({ account }: { account: StudentAccount }) {
                 <Button variant="outline" onClick={() => setOpen('debit')}>
                   Debit note
                 </Button>
-                {account.open_lines.length > 0 && (
+                {summary.billed > 0 && (
                   <Button variant="outline" onClick={() => setOpen('credit')}>
                     Credit note
                   </Button>
@@ -135,7 +135,7 @@ function Account({ account }: { account: StudentAccount }) {
                 <ul className="divide-y text-sm">
                   {deposits.map((d) => (
                     <li key={d.fee_category_id} className="flex justify-between gap-3 py-1.5">
-                      {d.name} <span className="tabular-nums">{formatKes(d.held)}</span>
+                      {d.name} <span className="whitespace-nowrap tabular-nums">{formatKes(d.held)}</span>
                     </li>
                   ))}
                 </ul>

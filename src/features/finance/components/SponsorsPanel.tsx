@@ -53,7 +53,10 @@ export function SponsorsPanel() {
                         </TableCell>
                         <TableCell className="hidden text-right whitespace-nowrap tabular-nums sm:table-cell">{formatKes(s.owed)}</TableCell>
                         <TableCell className="hidden text-right whitespace-nowrap tabular-nums sm:table-cell">{formatKes(s.paid)}</TableCell>
-                        <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">{formatKes(s.balance)}</TableCell>
+                        <TableCell className="text-right font-medium whitespace-nowrap tabular-nums">
+                          {formatKes(s.balance)}
+                          {s.held > 0 && <div className="text-xs font-normal text-muted-foreground">{formatKes(s.held)} held</div>}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

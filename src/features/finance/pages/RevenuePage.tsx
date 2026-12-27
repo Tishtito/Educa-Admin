@@ -42,6 +42,7 @@ function Report({ revenue }: { revenue: Revenue }) {
         <Figure label="Revenue" value={add(billed.map((b) => b.net))} hint="Billed, less credits and school aid" strong />
         <Figure label="Money received" value={received} strong />
         <Figure label="Paid back" value={revenue.refunds} />
+        <Figure label="Deposits used for fees" value={revenue.deposits_used_for_fees} hint="Not new money: it was already held" />
       </FigureGrid>
 
       <Card>

@@ -4,7 +4,7 @@ import { formatCents } from '../money'
 import type { Charge, Picks } from '../shares'
 
 /** An amount for each charge. Blank is nothing. */
-export function ChargePicker({ charges, picks, errors, onPick, dateLabel = 'due' }: { charges: Charge[]; picks: Picks; errors: Record<string, string | undefined>; onPick: (id: number, text: string) => void; dateLabel?: string }) {
+export function ChargePicker({ charges, picks, errors, onPick, dateLabel = 'due', maxLabel = 'left' }: { charges: Charge[]; picks: Picks; errors: Record<string, string | undefined>; onPick: (id: number, text: string) => void; dateLabel?: string; maxLabel?: string }) {
   return (
     <div className="grid gap-1.5">
       <ul className="divide-y rounded-lg border text-sm">
@@ -14,7 +14,7 @@ export function ChargePicker({ charges, picks, errors, onPick, dateLabel = 'due'
               <label htmlFor={`charge-${charge.id}`} className="min-w-0 flex-1">
                 {charge.label}
                 <span className="block text-xs text-muted-foreground">
-                  {[charge.detail, charge.due_on && `${dateLabel} ${formatDate(charge.due_on)}`, `${formatCents(charge.max)} left`].filter(Boolean).join(' · ')}
+                  {[charge.detail, charge.due_on && `${dateLabel} ${formatDate(charge.due_on)}`, `${formatCents(charge.max)} ${maxLabel}`].filter(Boolean).join(' · ')}
                 </span>
               </label>
               <Input

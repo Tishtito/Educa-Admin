@@ -71,7 +71,7 @@ function Figures({ overview: o, arrearsQuery, period }: { overview: Overview; ar
         <h2 className="text-sm font-medium">Bills for {period}</h2>
         <FigureGrid>
           <Figure label="Billed" value={o.billed} hint={o.credited > 0 || o.aid > 0 ? `less ${formatKes(o.credited)} credits and ${formatKes(o.aid)} aid` : undefined} strong />
-          <Figure label="Collected of these bills" value={o.collected} hint={o.collection_rate === null ? undefined : `${o.collection_rate}% of what is due after credits and aid`} strong />
+          <Figure label="Collected of these bills" value={o.collected} hint={o.collection_rate === null ? undefined : `${o.collection_rate}% settled${o.settled_otherwise > 0 ? `, with ${formatKes(o.settled_otherwise)} more from deposits used and balances brought forward` : ''}`} strong />
           <Figure label="Families still owe" value={o.outstanding} hint="Deposits included" to={`/finance/arrears?${arrearsQuery}`} strong />
           <Figure label="Overdue, of that" value={o.overdue} to={`/finance/arrears?${arrearsQuery}`} strong />
         </FigureGrid>

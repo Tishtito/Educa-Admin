@@ -166,7 +166,11 @@ export function ItemDialog({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Pupil category" htmlFor="item-category">
+        <Field
+          label="Pupil category"
+          htmlFor="item-category"
+          hint={studentCategoryId === null ? undefined : optional ? 'Added to what these pupils pay.' : 'These pupils pay this instead of the “every pupil” charge of the same fee type and term.'}
+        >
           <Select value={studentCategoryId ? String(studentCategoryId) : ALL} onValueChange={(v) => setStudentCategoryId(v === ALL ? null : Number(v))}>
             <SelectTrigger id="item-category" className="w-full">
               <SelectValue />

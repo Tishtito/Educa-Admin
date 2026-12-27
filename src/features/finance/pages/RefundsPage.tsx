@@ -20,7 +20,7 @@ import { PupilPicker } from '../components/PupilPicker'
 import { RefundDialog } from '../components/RefundDialog'
 import { approvalStatus, receiptMethodLabel, refundDestinationLabel, refundSourceLabel } from '../labels'
 import { useRefunds, useStudentAccount } from '../ledgerApi'
-import { canRefund } from '../refunds'
+import { canRefund, waitingRefunds } from '../refunds'
 import type { ApprovalStatus, Refund } from '../types'
 import { useUrlFilters } from '../useUrlFilters'
 
@@ -38,7 +38,7 @@ export function RefundsPage() {
     <>
       <PageHeader
         title="Refunds"
-        description="Money given back: paid in advance, unidentified, or a deposit. A deposit can also be used for the pupil’s fees."
+        description="Money given back: paid in advance, unidentified, a deposit, or held for a sponsor. A deposit can also be used for the pupil’s fees."
         actions={
           can('record_fee_payments') && (
             <Button onClick={() => setAsking(true)}>
@@ -75,7 +75,7 @@ function RefundsTable({ refunds, highlight }: { refunds: Refund[]; highlight?: n
         <TableHeader>
           <TableRow>
             <TableHead>Refund</TableHead>
-            <TableHead className="hidden sm:table-cell">Pupil or payment</TableHead>
+            <TableHead className="hidden sm:table-cell">Whose</TableHead>
             <TableHead className="hidden md:table-cell">Paid to</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Amount</TableHead>
@@ -83,7 +83,13 @@ function RefundsTable({ refunds, highlight }: { refunds: Refund[]; highlight?: n
         </TableHeader>
         <TableBody>
           {refunds.map((r) => {
-            const whose = r.student ? <PupilLink student={r.student} /> : r.payment_number && <span>Receipt {r.payment_number}</span>
+            const whose = r.student ? <PupilLink student={r.student} /> : r.sponsor ? (
+              <Link to={`/finance/scholarships/sponsors/${r.sponsor.id}`} className="font-medium hover:underline">
+                {r.sponsor.name}
+              </Link>
+            ) : (
+              r.payment_number && <span>Receipt {r.payment_number}</span>
+            )
             return (
               <TableRow key={r.id} className={cn(r.id === highlight && 'bg-primary/5')}>
                 <TableCell className="whitespace-normal">
@@ -124,19 +130,27 @@ function PickPupilThenRefund({ onClose }: { onClose: () => void }) {
     if (!pupilId) return setError('Choose the pupil.')
     if (!account.data) return
     if (canRefund(account.data)) setConfirmed(true)
-    else setError(`Nothing is held for ${account.data.student.full_name}: no deposit and nothing paid in advance.`)
+    else setError(
+        waitingRefunds(account.data) > 0
+          ? `Everything held for ${account.data.student.full_name} is already in a request waiting for approval.`
+          : `Nothing is held for ${account.data.student.full_name}: no deposit and nothing paid in advance.`,
+      )
   }
 
   return (
     <FormDialog open onOpenChange={(open) => !open && onClose()} title="Request a refund" submitLabel="Next" busy={pupilId !== null && account.isPending} onSubmit={next}>
       <PupilPicker value={pupilId} onPick={(s) => (setPupilId(s?.id ?? null), setError(undefined))} error={error ?? (account.isError ? account.error.message : undefined)} />
-      <Field label="Unidentified money">
+      <Field label="Other money">
         <p className="text-sm text-muted-foreground">
           Open the payment under{' '}
           <Link to="/finance/payments?view=unidentified" className="font-medium underline underline-offset-2">
             Payments → Unidentified
           </Link>{' '}
-          to refund it.
+          to refund unidentified money, or the sponsor under{' '}
+          <Link to="/finance/scholarships/sponsors" className="font-medium underline underline-offset-2">
+            Scholarships → Sponsors
+          </Link>
+          .
         </p>
       </Field>
     </FormDialog>

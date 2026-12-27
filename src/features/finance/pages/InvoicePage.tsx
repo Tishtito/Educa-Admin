@@ -17,7 +17,7 @@ import { PupilLink } from '../components/PupilLink'
 import { documentStatus, documentTypeLabel } from '../labels'
 import { useDocument } from '../ledgerApi'
 import { fromCents, sum, toCents } from '../money'
-import type { Charge } from '../shares'
+import { creditable } from '../notes'
 import type { DocumentLine, FeeDocumentDetail } from '../types'
 
 export function InvoicePage() {
@@ -30,10 +30,6 @@ export function InvoicePage() {
     </>
   )
 }
-
-/** What may still be taken off a line. Notes waiting for approval also count; the API checks those. */
-const creditable = (lines: DocumentLine[]): Charge[] =>
-  lines.map((l) => ({ id: l.id, label: l.description, detail: '', due_on: l.due_on, max: toCents(l.amount) - toCents(l.credited) })).filter((c) => c.max > 0)
 
 function DocumentView({ document: d }: { document: FeeDocumentDetail }) {
   const { can } = useAuth()

@@ -9,11 +9,12 @@ import { useAcademicYears, useClasses } from '@/features/reference/api'
 import { toCsv } from '@/lib/csv'
 import { saveBlob } from '@/lib/download'
 import { useFeeCategories } from '../api'
-import { arrearsCsv, groupLabel, groups, onlyPupils } from '../arrears'
+import { arrearsCsv, groupLabel, groups, onlyAge, onlyRows } from '../arrears'
 import { ArrearsTable } from '../components/ArrearsTable'
 import { ChoiceSelect, FilterSelect } from '../components/FilterSelect'
 import { TermFilter } from '../components/TermFilter'
 import { schoolToday } from '../dates'
+import { ageBuckets, ageLabel } from '../labels'
 import { useGuardian } from '../ledgerApi'
 import { useArrears } from '../reportsApi'
 import type { Arrears, ArrearsGroup } from '../types'
@@ -27,14 +28,18 @@ export function ArrearsPage() {
   const guardianId = number('guardian') ?? null
   const guardian = useGuardian(guardianId)
   // One family is shown as its pupils.
-  const group: ArrearsGroup = guardianId ? 'student' : (oneOf('group', groups) ?? 'student')
+  const age = oneOf('age', ageBuckets)
+  const [gradeId, streamId] = [number('grade'), number('stream')]
+  const group: ArrearsGroup = guardianId || age ? 'student' : gradeId || streamId ? 'class' : (oneOf('group', groups) ?? 'student')
   const asOf = get('as_of') ?? schoolToday()
   const arrears = useArrears({ group_by: group, as_of: asOf, academic_year_id: number('year'), term_id: number('term'), class_id: number('class'), fee_category_id: number('type') })
-  const filtered = ['year', 'term', 'class', 'type', 'guardian'].some((name) => get(name))
+  const filtered = ['year', 'term', 'class', 'type', 'guardian', 'grade', 'stream', 'age'].some((name) => get(name))
 
   const show = (data: Arrears) => {
     // Only the guardian who is billed for a pupil owes their fees, as in the guardian grouping.
-    const shown = guardian.data ? onlyPupils(data, guardian.data.students.filter((s) => s.is_primary).map((s) => s.id)) : data
+    let shown = guardian.data ? onlyRows(data, guardian.data.students.filter((s) => s.is_primary).map((s) => s.id)) : data
+    if (gradeId || streamId) shown = onlyRows(shown, (classes.data ?? []).filter((c) => (!gradeId || c.grade_id === gradeId) && (!streamId || c.stream_id === streamId)).map((c) => c.id))
+    if (age) shown = onlyAge(shown, age)
     if (shown.rows.length === 0 || shown.totals.outstanding === 0) {
       return <EmptyState icon={<CircleCheckIcon />} title="Nothing is owed" description={filtered ? 'Nothing matches these filters on this day.' : undefined} />
     }
@@ -45,7 +50,7 @@ export function ArrearsPage() {
             <DownloadIcon /> Export CSV
           </Button>
         </div>
-        <ArrearsTable arrears={shown} onOpen={(filter) => set(filter)} />
+        <ArrearsTable arrears={shown} onOpen={(filter) => set({ grade: null, stream: null, ...filter })} />
       </>
     )
   }
@@ -64,14 +69,14 @@ export function ArrearsPage() {
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <ChoiceSelect label="Group by" className="w-44" options={groupLabel} value={group} onChange={(value) => set({ group: value === 'student' ? null : value, guardian: null })} />
+        <ChoiceSelect label="Group by" className="w-44" options={groupLabel} value={group} onChange={(value) => set({ group: value === 'student' ? null : value, guardian: null, grade: null, stream: null, age: null })} />
         <Input type="date" className="w-36" aria-label="As of" max={schoolToday()} value={asOf} onChange={(e) => set({ as_of: e.target.value })} />
         <FilterSelect label="Class" all="Every class" options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.name }))} value={number('class')} onChange={(v) => set({ class: v })} />
         <FilterSelect label="Academic year" all="Every year" className="w-36" options={(years.data ?? []).map((y) => ({ value: y.id, label: y.name }))} value={number('year')} onChange={(v) => set({ year: v })} />
         <TermFilter value={number('term')} onChange={(v) => set({ term: v })} />
         <FilterSelect label="Fee type" all="Every fee type" options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))} value={number('type')} onChange={(v) => set({ type: v })} />
         {filtered && (
-          <Button variant="ghost" size="sm" onClick={() => set({ year: null, term: null, class: null, type: null, guardian: null })}>
+          <Button variant="ghost" size="sm" onClick={() => set({ year: null, term: null, class: null, type: null, guardian: null, grade: null, stream: null, age: null })}>
             Clear filters
           </Button>
         )}
@@ -84,9 +89,14 @@ export function ArrearsPage() {
           </Link>
         </p>
       )}
+      {age && (
+        <p className="mb-4 text-sm">
+          Only the money in <span className="font-medium">“{ageLabel[age]}”</span>. What these pupils owe besides is not shown.
+        </p>
+      )}
       {guardianId && guardian.isError ? (
         <ErrorPanel error={guardian.error} onRetry={() => void guardian.refetch()} />
-      ) : guardianId && guardian.isPending ? (
+      ) : (guardianId && guardian.isPending) || ((gradeId || streamId) && classes.isPending) ? (
         // Not the whole school's list while the family is on its way.
         <Skeleton className="h-40 w-full" />
       ) : (

@@ -20,7 +20,7 @@ export const financeKeys = {
   all: ['finance'] as const,
   feeCategories: ['finance', 'fee-categories'] as const,
   studentCategories: ['finance', 'student-categories'] as const,
-  profiles: (yearId: number | null, classId: number | null) => ['finance', 'profiles', yearId, classId] as const,
+  profiles: (yearId: number | null, classId: number | null, includeLeft = false) => ['finance', 'profiles', yearId, classId, includeLeft] as const,
   optionalItems: (yearId: number | null, classId: number | null) => ['finance', 'optional-items', yearId, classId] as const,
   guardians: (filters: GuardianFilters) => ['finance', 'guardians', filters] as const,
   structures: (filters: StructureFilters) => ['finance', 'structures', filters] as const,
@@ -106,10 +106,11 @@ export interface ProfileInput {
   fee_student_category_id: number | null
 }
 
-export function useFeeProfiles(yearId: number | null, classId: number | null) {
+/** Pupils who left are only listed when asked for: they may still owe, or be owed, but nothing new is set up for them. */
+export function useFeeProfiles(yearId: number | null, classId: number | null, { includeLeft = false } = {}) {
   return useQuery({
-    queryKey: financeKeys.profiles(yearId, classId),
-    queryFn: ({ signal }) => api.get<FeeProfile[]>('/finance/profiles', { query: { academic_year_id: yearId, class_id: classId }, signal }),
+    queryKey: financeKeys.profiles(yearId, classId, includeLeft),
+    queryFn: ({ signal }) => api.get<FeeProfile[]>('/finance/profiles', { query: { academic_year_id: yearId, class_id: classId, include_left: includeLeft || undefined }, signal }),
     enabled: yearId !== null && classId !== null,
   })
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { CircleCheckIcon, MailIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/useAuth'
@@ -22,7 +23,7 @@ import { FilterSelect } from '../components/FilterSelect'
 import { PrintBatchButton } from '../components/PrintBatchButton'
 import { schoolToday } from '../dates'
 import { parseCents } from '../money'
-import { useNoticePreview, useSendNotices } from '../reportsApi'
+import { useArrears, useNoticePreview, useSendNotices } from '../reportsApi'
 import { toggle } from '../runs'
 import type { NoticeFamily } from '../types'
 import { useUrlFilters } from '../useUrlFilters'
@@ -35,6 +36,9 @@ export function NoticesPage() {
   const minimum = parseCents(get('min') ?? '')
   const filters = { class_id: number('class'), min_balance: minimum === null ? undefined : minimum / 100, overdue_only: overdueOnly }
   const families = useNoticePreview(filters)
+  // The notices list leaves out pupils with nobody to write to; the arrears say how many there are.
+  const byGuardian = useArrears({ group_by: 'guardian', as_of: schoolToday(), class_id: number('class') })
+  const nobody = byGuardian.data?.rows.find((row) => row.key === null && row.outstanding > 0)
 
   return (
     <>
@@ -47,10 +51,18 @@ export function NoticesPage() {
           <Switch id="overdue-only" checked={overdueOnly} onCheckedChange={(on) => set({ all: on ? null : 1 })} /> Only overdue
         </label>
       </div>
+      {nobody && (
+        <p className="mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          {nobody.students} {nobody.students === 1 ? 'pupil who owes' : 'pupils who owe'} {formatKes(nobody.outstanding)} {nobody.students === 1 ? 'has' : 'have'} no guardian, so {nobody.students === 1 ? 'is' : 'are'} not listed.{' '}
+          <Link to="/finance/setup/guardians" className="font-medium underline underline-offset-2">
+            Add guardians
+          </Link>
+        </p>
+      )}
       <QueryState query={families}>
         {(data) =>
           data.length === 0 ? (
-            <EmptyState icon={<CircleCheckIcon />} title={overdueOnly ? 'No family is overdue' : 'No family owes anything'} description="Pupils without a guardian are not listed: add one under Finance set-up → Guardians." />
+            <EmptyState icon={<CircleCheckIcon />} title={overdueOnly ? 'No family is overdue' : 'No family owes anything'} />
           ) : (
             // Another list starts with nothing ticked.
             <FamilyList key={JSON.stringify(filters)} families={data} />

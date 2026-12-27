@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button'
 import { formatDate, formatKes } from '@/lib/format'
 import { schoolToday } from '../dates'
 import { useAwards } from '../ledgerApi'
+import { formatCents } from '../money'
+import { waitingRefunds } from '../refunds'
 import type { StudentAccount } from '../types'
 import { AwardList } from './AwardList'
 
 /** "Owes KES 5,000", "KES 300 in advance" or "Nothing owed". */
-export function BalanceLine({ account: { summary } }: { account: StudentAccount }) {
+export function BalanceLine({ account }: { account: StudentAccount }) {
+  const { summary } = account
+  const waiting = waitingRefunds(account)
   return (
     <div>
       <div className="text-lg font-semibold tabular-nums">{summary.balance > 0 ? `Owes ${formatKes(summary.balance)}` : summary.balance < 0 ? `${formatKes(-summary.balance)} in advance` : 'Nothing owed'}</div>
@@ -23,6 +27,7 @@ export function BalanceLine({ account: { summary } }: { account: StudentAccount 
           .filter(Boolean)
           .join(' · ')}
       </div>
+      {waiting > 0 && <div className="mt-1 text-xs text-muted-foreground">{formatCents(waiting)} is waiting for approval to be refunded or used for fees.</div>}
     </div>
   )
 }
@@ -40,7 +45,7 @@ export function OpenCharges({ account }: { account: StudentAccount }) {
               {[line.document_number, line.due_on && `${line.due_on < today ? 'overdue since' : 'due'} ${formatDate(line.due_on)}`, line.outstanding !== line.amount && `of ${formatKes(line.amount)}`].filter(Boolean).join(' · ')}
             </span>
           </span>
-          <span className="tabular-nums">{formatKes(line.outstanding)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatKes(line.outstanding)}</span>
         </li>
       ))}
     </ul>

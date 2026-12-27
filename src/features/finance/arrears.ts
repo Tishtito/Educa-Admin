@@ -1,11 +1,13 @@
 import { ageBuckets, ageLabel } from './labels'
 import { fromCents, sum, toCents } from './money'
-import type { Arrears, ArrearsAmounts, ArrearsGroup, ArrearsRow } from './types'
+import type { AgeBucket, Arrears, ArrearsAmounts, ArrearsGroup, ArrearsRow } from './types'
 
 export const groupLabel: Record<ArrearsGroup, string> = {
   student: 'Pupil',
   guardian: 'Guardian',
   class: 'Class',
+  grade: 'Grade',
+  stream: 'Stream',
   year: 'Academic year',
   term: 'Term',
   category: 'Fee type',
@@ -18,10 +20,11 @@ export const groups = Object.keys(groupLabel) as ArrearsGroup[]
 export const showsPrepaid = (group: ArrearsGroup) => group === 'student' || group === 'guardian'
 
 /** The address filter that opens a row into its pupils. */
-const filterOf: Partial<Record<ArrearsGroup, string>> = { guardian: 'guardian', class: 'class', year: 'year', term: 'term', category: 'type' }
+const filterOf: Partial<Record<ArrearsGroup, string>> = { guardian: 'guardian', class: 'class', age: 'age', year: 'year', term: 'term', category: 'type' }
 
-/** What to set in the address to see the pupils of a row, or null when it cannot be opened. */
+/** What to set in the address to open a row: into its pupils, or a grade or stream into its classes. Null when it cannot be opened. */
 export function drillDown(group: ArrearsGroup, row: Pick<ArrearsRow, 'key'>): Record<string, string | null> | null {
+  if ((group === 'grade' || group === 'stream') && row.key !== null) return { group: 'class', [group]: String(row.key) }
   const filter = filterOf[group]
   // "No guardian recorded", "Not in a class" and "Brought forward" have no id to filter by.
   if (!filter || row.key === null) return null
@@ -30,12 +33,24 @@ export function drillDown(group: ArrearsGroup, row: Pick<ArrearsRow, 'key'>): Re
 
 const amounts = [...ageBuckets, 'overdue', 'outstanding'] as const
 
-/** The API cannot filter by guardian, so one family is picked out of the pupils here. */
-export function onlyPupils(arrears: Arrears, studentIds: number[]): Arrears {
-  const rows = arrears.rows.filter((row) => studentIds.includes(Number(row.key)))
-  const totals = Object.fromEntries(amounts.map((name) => [name, fromCents(sum(rows.map((row) => toCents(row[name]))))])) as ArrearsAmounts
-  return { ...arrears, rows, totals: { ...totals, students: rows.length } }
-}
+/** Only these rows, added up again. */
+const withRows = (arrears: Arrears, rows: ArrearsRow[]): Arrears => ({
+  ...arrears,
+  rows,
+  totals: { ...(Object.fromEntries(amounts.map((name) => [name, fromCents(sum(rows.map((row) => toCents(row[name]))))])) as ArrearsAmounts), students: sum(rows.map((row) => row.students)) },
+})
+
+/** The API cannot filter by guardian, grade or stream, so their pupils or classes are picked out here. A pupil or class is in one row only, so the counts add up. */
+export const onlyRows = (arrears: Arrears, ids: number[]): Arrears => withRows(arrears, arrears.rows.filter((row) => row.key !== null && ids.includes(Number(row.key))))
+
+/** Pupils with money of one age, showing only that money, so the total is the age's own. */
+export const onlyAge = (arrears: Arrears, age: AgeBucket): Arrears =>
+  withRows(
+    arrears,
+    arrears.rows
+      .filter((row) => row[age] !== 0)
+      .map((row) => ({ ...row, ...(Object.fromEntries(ageBuckets.map((b) => [b, b === age ? row[b] : 0])) as Record<AgeBucket, number>), overdue: age === 'not_due' ? 0 : row[age], outstanding: row[age] })),
+  )
 
 export function arrearsCsv(arrears: Arrears): (string | number | null)[][] {
   const group = arrears.group_by

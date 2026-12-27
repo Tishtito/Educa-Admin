@@ -1,4 +1,4 @@
-import { arrearsCsv, drillDown, inPrints, onlyPupils } from './arrears'
+import { arrearsCsv, drillDown, inPrints, onlyAge, onlyRows } from './arrears'
 import { subjectPath } from './approvals'
 import { awardErrors, awardInput, awardValue, type AwardDraft } from './awards'
 import type { Arrears, ArrearsAmounts, ArrearsRow, Scheme } from './types'
@@ -13,13 +13,22 @@ describe('arrears', () => {
     expect(drillDown('guardian', { key: 9 })).toEqual({ group: null, guardian: '9' })
     expect(drillDown('category', { key: 3 })).toEqual({ group: null, type: '3' })
     expect(drillDown('class', { key: null })).toBeNull()
-    expect(drillDown('age', { key: 'd0_30' })).toBeNull()
+    expect(drillDown('age', { key: 'd0_30' })).toEqual({ group: null, age: 'd0_30' })
+    expect(drillDown('grade', { key: 4 })).toEqual({ group: 'class', grade: '4' })
+    expect(drillDown('stream', { key: null })).toBeNull()
   })
 
   it('adds a family up in cents', () => {
-    const family = onlyPupils(arrears, [1, 2])
+    const family = onlyRows(arrears, [1, 2])
     expect(family.rows).toHaveLength(2)
     expect(family.totals).toMatchObject({ students: 2, d0_30: 300.3, outstanding: 300.3 })
+  })
+
+  it('shows only the money of one age, so the total is the age’s own', () => {
+    const mixed: Arrears = { ...arrears, rows: [{ ...row(1, 'Amani', 100.1), not_due: 50, outstanding: 150.1 }, { ...row(2, 'Baraka', 0), not_due: 7, outstanding: 7 }] }
+    const overdue = onlyAge(mixed, 'd0_30')
+    expect(overdue.rows.map((r) => [r.key, r.not_due, r.overdue, r.outstanding])).toEqual([[1, 0, 100.1, 100.1]])
+    expect(onlyAge(mixed, 'not_due').totals).toMatchObject({ students: 2, overdue: 0, outstanding: 57 })
   })
 
   it('exports the same columns and totals as the screen', () => {

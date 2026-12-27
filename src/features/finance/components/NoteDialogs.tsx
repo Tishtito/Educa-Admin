@@ -8,15 +8,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api/errors'
+import { formatKes } from '@/lib/format'
 import { useFeeCategories } from '../api'
 import { schoolToday } from '../dates'
 import { moneyError, placeErrors } from '../formErrors'
-import { useRequestNote, useStudentAccount } from '../ledgerApi'
+import { documentTypeLabel } from '../labels'
+import { useDocument, useDocuments, useRequestNote } from '../ledgerApi'
 import { formatCents, fromCents, parseCents, sum } from '../money'
-import { apiPickErrors, centsOfPicks, lineCharge, linesInput, pickErrors, type Charge, type Picks } from '../shares'
+import { creditable, creditableDocuments } from '../notes'
+import { apiPickErrors, centsOfPicks, linesInput, pickErrors, type Charge, type Picks } from '../shares'
 import type { FinanceStudent } from '../types'
 import { ChargePicker, Problem } from './ChargePicker'
-import { FilterSelect } from './FilterSelect'
+import { ChoiceSelect, FilterSelect } from './FilterSelect'
 import { PupilPicker } from './PupilPicker'
 import { TermFilter } from './TermFilter'
 
@@ -142,16 +145,26 @@ export function DebitNoteDialog({ student, termId: initialTerm = null, onClose }
   )
 }
 
-/** Takes off charges already issued. Without the charges of one document, any the pupil still owes. */
+/** Takes off charges already issued, paid or not. Without the charges of one document, the document is chosen first. */
 export function CreditNoteDialog({ student, charges, onClose }: { student?: FinanceStudent; charges?: Charge[]; onClose: () => void }) {
   const request = useRequestNote()
   const [pupil, setPupil] = useState<FinanceStudent | null>(student ?? null)
-  const account = useStudentAccount(charges ? null : (pupil?.id ?? null))
+  const [chosenId, setChosenId] = useState<number | null>(null)
+  const asking = !charges && pupil !== null
+  const documents = useDocuments({ student_id: pupil?.id, status: 'issued' }, asking)
+  const choosable = creditableDocuments(asking && !documents.isPlaceholderData ? (documents.data?.data ?? []) : [])
+  const documentId = chosenId ?? choosable[0]?.id ?? null
+  const document = useDocument(asking ? documentId : null)
   const [picks, setPicks] = useState<Picks>({})
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const choices = charges ?? (account.data?.open_lines ?? []).map(lineCharge)
+  const choices = charges ?? (asking && document.data ? creditable(document.data.lines) : [])
   const total = centsOfPicks(picks)
+
+  function restart() {
+    setPicks({})
+    setErrors({})
+  }
 
   async function submit() {
     const found: Record<string, string> = pickErrors(picks, choices, Infinity, '')
@@ -176,9 +189,9 @@ export function CreditNoteDialog({ student, charges, onClose }: { student?: Fina
 
   const list =
     choices.length === 0 ? (
-      <p className="text-sm text-muted-foreground">There is no charge to reduce.</p>
+      <p className="text-sm text-muted-foreground">Everything on this one has been taken off already.</p>
     ) : (
-      <ChargePicker charges={choices} picks={picks} errors={errors} onPick={(id, text) => setPicks((all) => ({ ...all, [id]: text }))} />
+      <ChargePicker charges={choices} picks={picks} errors={errors} maxLabel="can be taken off" onPick={(id, text) => setPicks((all) => ({ ...all, [id]: text }))} />
     )
 
   return (
@@ -186,13 +199,37 @@ export function CreditNoteDialog({ student, charges, onClose }: { student?: Fina
       open
       onOpenChange={(open) => !open && onClose()}
       title={student ? `Credit note for ${student.full_name}` : 'New credit note'}
-      description={`Takes something off charges already issued. ${NOTHING_YET}`}
+      description={`Takes something off charges already issued. What was already paid on them is then held in advance. ${NOTHING_YET}`}
       submitLabel="Send for approval"
       busy={request.isPending}
       onSubmit={() => void submit()}
     >
-      {!student && <PupilPicker value={pupil?.id ?? null} onPick={(s) => (setPupil(s), setPicks({}), setErrors({}))} error={errors.student_id} />}
-      {charges ? list : pupil && <QueryState query={account}>{() => list}</QueryState>}
+      {!student && <PupilPicker value={pupil?.id ?? null} onPick={(s) => (setPupil(s), setChosenId(null), restart())} error={errors.student_id} />}
+      {charges && list}
+      {asking && (
+        <QueryState query={documents}>
+          {() =>
+            // Not the last pupil's bills while this one's are on their way.
+            documents.isPlaceholderData ? null : choosable.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{pupil.full_name} has not been billed yet.</p>
+            ) : (
+              <>
+                <Field label="Which bill" htmlFor="credit-document">
+                  <ChoiceSelect
+                    id="credit-document"
+                    options={Object.fromEntries(
+                      choosable.map((d) => [String(d.id), [d.number, d.term_name ?? documentTypeLabel[d.type], d.outstanding > 0 ? `${formatKes(d.outstanding)} owed` : 'paid'].filter(Boolean).join(' · ')]),
+                    )}
+                    value={String(documentId)}
+                    onChange={(id) => (setChosenId(Number(id)), restart())}
+                  />
+                </Field>
+                <QueryState query={document}>{() => list}</QueryState>
+              </>
+            )
+          }
+        </QueryState>
+      )}
       {choices.length === 0 && <Problem>{errors.charges}</Problem>}
       {total > 0 && <p className="text-right text-sm font-medium tabular-nums">Total {formatCents(total)}</p>}
       <Field label="Reason" htmlFor="credit-reason" error={errors.reason}>

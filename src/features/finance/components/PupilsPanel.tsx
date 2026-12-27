@@ -62,8 +62,22 @@ export function PupilsPanel() {
             const change = (profile: FeeProfile, value: Partial<ProfileValue>) => setEdits((all) => editProfile(all, profile, value))
             const used = (categories.data ?? []).filter((c) => c.is_active || data.some((p) => profileValue(p, edits).fee_student_category_id === c.id))
 
+            const carried = data.filter((p) => p.inherited_from !== null && !edits[p.student.id])
+
             return (
               <>
+                {carried.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      {carried.length} {carried.length === 1 ? 'pupil is' : 'pupils are'} billed with what was set in an earlier year. Change what is different, then keep the rest.
+                    </span>
+                    {manage && (
+                      <Button variant="outline" size="sm" onClick={() => setEdits((all) => editAll(all, carried, {}))}>
+                        Keep as this year’s
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {manage && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEdits((all) => editAll(all, data, { residence: 'day' }))}>
@@ -102,7 +116,7 @@ export function PupilsPanel() {
                         return (
                           <TableRow key={student.id}>
                             <TableCell className="whitespace-normal">
-                              <span className="font-medium">{student.full_name}</span> {!profile.is_set && !edits[student.id] && <Badge variant="outline">Not set</Badge>}
+                              <span className="font-medium">{student.full_name}</span> {!profile.is_set && !edits[student.id] && <Badge variant="outline">{profile.inherited_from ? `From ${profile.inherited_from}` : 'Not set'}</Badge>}
                               <div className="text-xs text-muted-foreground tabular-nums">{student.assessment_no}</div>
                               {rowErrors[student.id] && (
                                 <p className="text-xs text-destructive" role="alert">

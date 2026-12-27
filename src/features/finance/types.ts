@@ -40,8 +40,12 @@ export interface FeeProfile {
   student: FinanceStudent
   residence: Residence
   fee_student_category_id: number | null
-  /** False until somebody has saved it: billed as a day pupil with no category. */
+  /** False until somebody has saved it this year: billed as shown all the same. */
   is_set: boolean
+  /** The earlier year the values are carried over from; null when they are this year's own, or a new pupil's defaults. */
+  inherited_from: string | null
+  /** No longer in the class. Only listed when asked for. */
+  has_left: boolean
 }
 
 export interface OptionalItem {
@@ -281,6 +285,8 @@ export interface Sponsor {
   owed: number
   paid: number
   balance: number
+  /** Paid ahead: not used for any award yet. */
+  held: number
 }
 
 /** One charge a sponsor has taken over from a family. */
@@ -418,9 +424,11 @@ export interface StudentAccount {
   }
   open_lines: OpenLine[]
   deposits: { fee_category_id: number; name: string; held: number }[]
+  /** Refunds asked for and not decided: that money is spoken for. */
+  pending_refunds: { id: number; source: RefundSource; fee_category_id: number | null; amount: number }[]
 }
 
-export type RefundSource = 'prepayment' | 'deposit' | 'unidentified'
+export type RefundSource = 'prepayment' | 'deposit' | 'unidentified' | 'sponsor'
 export type RefundDestination = 'paid_out' | 'fees'
 
 export interface Refund {
@@ -429,6 +437,7 @@ export interface Refund {
   source: RefundSource
   destination: RefundDestination
   student: FinanceStudent | null
+  sponsor: { id: number; name: string } | null
   category_name: string | null
   payment_number: string | null
   amount: number
@@ -451,9 +460,11 @@ export interface Overview {
   credited: number
   aid: number
   collected: number
+  /** Deposits used for fees, and credits brought forward put on these bills. Not money collected, but no longer owed. */
+  settled_otherwise: number
   outstanding: number
   overdue: number
-  /** Null when nothing is billed. */
+  /** Collected and settled otherwise, of what is due after credits and aid. Null when nothing is billed. */
   collection_rate: number | null
   /** The next three are the whole school's, now: that money belongs to no term. */
   prepaid: number
@@ -466,7 +477,7 @@ export interface Overview {
   recent_payments: Pick<Payment, 'id' | 'number' | 'payer_name' | 'method' | 'amount' | 'received_on' | 'status' | 'unidentified' | 'students'>[]
 }
 
-export type ArrearsGroup = 'student' | 'guardian' | 'class' | 'year' | 'term' | 'category' | 'age'
+export type ArrearsGroup = 'student' | 'guardian' | 'class' | 'grade' | 'stream' | 'year' | 'term' | 'category' | 'age'
 
 export type ArrearsAmounts = Record<AgeBucket | 'overdue' | 'outstanding' | 'students', number>
 
@@ -496,6 +507,8 @@ export interface Revenue {
   collected_by_category: { id: number | null; name: string; collected: number }[]
   liabilities: { prepaid: number; unidentified: number; deposits_held: number }
   refunds: number
+  /** Moved from deposits held to fees: earned in the period, but not received in it. */
+  deposits_used_for_fees: number
 }
 
 export interface StatementPeriod {

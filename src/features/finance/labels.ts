@@ -80,7 +80,7 @@ export const paymentMethodLabel: Record<PaymentMethod, string> = {
   deposit_transfer: 'Deposit used for fees',
 }
 
-export const refundSourceLabel: Record<RefundSource, string> = { prepayment: 'Paid in advance', deposit: 'Deposit', unidentified: 'Unidentified money' }
+export const refundSourceLabel: Record<RefundSource, string> = { prepayment: 'Paid in advance', deposit: 'Deposit', unidentified: 'Unidentified money', sponsor: 'Held for a sponsor' }
 
 export const refundDestinationLabel: Record<RefundDestination, string> = { paid_out: 'Paid out', fees: 'Used for fees' }
 

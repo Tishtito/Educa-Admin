@@ -64,16 +64,17 @@ export interface DocumentFilters {
   page?: number
 }
 
-export function useDocuments(filters: DocumentFilters) {
+export function useDocuments(filters: DocumentFilters, enabled = true) {
   return useQuery({
     queryKey: ['finance', 'documents', filters],
     queryFn: ({ signal }) => requestPage<FeeDocument>('/finance/documents', { query: { ...filters }, signal }),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
-export function useDocument(id: number) {
-  return useQuery({ queryKey: ['finance', 'document', id], queryFn: ({ signal }) => api.get<FeeDocumentDetail>(`/finance/documents/${id}`, { signal }) })
+export function useDocument(id: number | null) {
+  return useQuery({ queryKey: ['finance', 'document', id], queryFn: ({ signal }) => api.get<FeeDocumentDetail>(`/finance/documents/${id}`, { signal }), enabled: id !== null })
 }
 
 export type NoteInput = { student_id: number; term_id?: number | null; reason: string } & (
@@ -249,11 +250,34 @@ export function usePayments(filters: PaymentFilters) {
   })
 }
 
-export function usePayment(id: number) {
-  return useQuery({ queryKey: ['finance', 'payment', id], queryFn: ({ signal }) => api.get<PaymentDetail>(`/finance/payments/${id}`, { signal }) })
+const paymentQuery = (id: number) => ({
+  queryKey: ['finance', 'payment', id],
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PaymentDetail>(`/finance/payments/${id}`, { signal }),
+})
+
+export const usePayment = (id: number) => useQuery(paymentQuery(id))
+
+/**
+ * A sponsor's payments that still hold money. The API cannot list payments by
+ * sponsor, so they are found by the payer's name.
+ */
+export function useHeldPayments(sponsor: { id: number; name: string }, enabled: boolean) {
+  const payments = useQuery({
+    queryKey: ['finance', 'payments', 'of-sponsor', sponsor.name],
+    queryFn: ({ signal }) => requestPage<Payment>('/finance/payments', { query: { q: sponsor.name, status: 'recorded', per_page: 100 }, signal }),
+    enabled,
+  })
+  const details = useQueries({ queries: (payments.data?.data ?? []).filter((p) => p.payer_type === 'sponsor').map((p) => paymentQuery(p.id)) })
+  return {
+    pending: payments.isPending || details.some((d) => d.isPending),
+    error: payments.error ?? details.find((d) => d.error)?.error ?? null,
+    held: details.flatMap((d) => (d.data?.splits ?? []).filter((s) => s.sponsor?.id === sponsor.id && s.prepaid > 0).map((split) => ({ payment: d.data!, split }))),
+  }
 }
 
 export interface PaymentInput {
+  /** The same key again answers with the payment already recorded, so a request that got no answer can be repeated. */
+  client_key: string
   payer_type: PayerType
   guardian_id?: number
   fee_sponsor_id?: number
@@ -326,6 +350,7 @@ export interface RefundInput {
   student_id?: number
   fee_payment_id?: number
   fee_category_id?: number
+  fee_sponsor_id?: number
   amount: number
   method?: ReceiptMethod
   reference?: string

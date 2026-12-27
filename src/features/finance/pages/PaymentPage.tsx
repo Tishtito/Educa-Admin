@@ -159,13 +159,13 @@ function SplitCard({ split, standing, onChange }: { split: PaymentSplit; standin
                 {a.description}
                 <span className="block text-xs text-muted-foreground">{[a.document_number, formatDate(a.allocated_on)].filter(Boolean).join(' · ')}</span>
               </span>
-              <span className="tabular-nums">{formatKes(a.amount)}</span>
+              <span className="whitespace-nowrap tabular-nums">{formatKes(a.amount)}</span>
             </li>
           ))}
           {split.prepaid > 0 && (
             <li className="flex justify-between gap-3 py-1.5 text-muted-foreground">
               <span>{split.sponsor ? 'Held for the sponsor' : 'Held in advance'}</span>
-              <span className="tabular-nums">{formatKes(split.prepaid)}</span>
+              <span className="whitespace-nowrap tabular-nums">{formatKes(split.prepaid)}</span>
             </li>
           )}
           {split.allocations.length === 0 && !standing && <li className="py-1.5 text-muted-foreground">Pays nothing: the payment was reversed.</li>}

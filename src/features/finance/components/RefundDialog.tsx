@@ -10,7 +10,7 @@ import { receiptMethodLabel, refundDestinationLabel } from '../labels'
 import { useRequestRefund } from '../ledgerApi'
 import { centsText, formatCents, fromCents, parseCents } from '../money'
 import type { ReceiptMethod, RefundDestination } from '../types'
-import { refundOptions, type RefundOf } from '../refunds'
+import { refundOptions, refundPayee, refundTitle, type RefundOf } from '../refunds'
 import { ChoiceSelect } from './FilterSelect'
 
 export function RefundDialog({ of, onClose }: { of: RefundOf; onClose: () => void }) {
@@ -21,7 +21,7 @@ export function RefundDialog({ of, onClose }: { of: RefundOf; onClose: () => voi
   const [amount, setAmount] = useState(centsText(options[0]?.cents ?? 0))
   const [method, setMethod] = useState<ReceiptMethod | null>(null)
   const [reference, setReference] = useState('')
-  const [paidTo, setPaidTo] = useState('account' in of ? (of.account.guardian?.name ?? '') : (of.payment.payer_name ?? ''))
+  const [paidTo, setPaidTo] = useState(refundPayee(of))
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const option = options.find((o) => o.key === key)
@@ -32,7 +32,7 @@ export function RefundDialog({ of, onClose }: { of: RefundOf; onClose: () => voi
     const cents = parseCents(amount)
     const found: Record<string, string> = {}
     if (cents === null) found.amount = 'Enter an amount, for example 12500 or 12500.50.'
-    else if (cents > option.cents) found.amount = `Only ${formatCents(option.cents)} is held.`
+    else if (cents > option.cents) found.amount = `Only ${formatCents(option.cents)} can be refunded.`
     if (reason.trim() === '') found.reason = 'Say why.'
     setErrors(found)
     if (cents === null || Object.keys(found).length > 0) return
@@ -57,7 +57,7 @@ export function RefundDialog({ of, onClose }: { of: RefundOf; onClose: () => voi
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={'account' in of ? `Refund for ${of.account.student.full_name}` : `Refund from ${of.payment.number}`}
+      title={refundTitle(of)}
       description="Nothing is paid out or moved until this is approved."
       submitLabel="Send for approval"
       busy={request.isPending}
@@ -81,7 +81,7 @@ export function RefundDialog({ of, onClose }: { of: RefundOf; onClose: () => voi
           <ChoiceSelect id="refund-destination" options={{ paid_out: refundDestinationLabel.paid_out, fees: 'Used for the pupil’s fees' }} value={destination} onChange={setDestination} />
         </Field>
       )}
-      <Field label="Amount (KES)" htmlFor="refund-amount" error={errors.amount} hint={option && `${option.label}: ${formatCents(option.cents)} held.`}>
+      <Field label="Amount (KES)" htmlFor="refund-amount" error={errors.amount} hint={option && `${option.label}: ${formatCents(option.cents)} can be refunded.${option.waiting > 0 ? ` A request for ${formatCents(option.waiting)} more is waiting for approval.` : ''}`}>
         <Input id="refund-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
       {!toFees && (

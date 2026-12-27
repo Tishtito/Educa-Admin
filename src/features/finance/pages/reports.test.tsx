@@ -23,13 +23,13 @@ const answers: Record<string, unknown> = {
   '/classes': [{ id: 7, name: 'Grade 4', grade_id: 4, is_active: true }],
   '/finance/fee-categories': [],
   '/finance/overview': {
-    billed: 100000, credited: 500, aid: 1000, collected: 60000.5, outstanding: 40000, overdue: 10000, prepaid: 700, unidentified: 300, deposits_held: 2000, sponsors_owe: 5000,
+    billed: 100000, credited: 500, aid: 1000, collected: 60000.5, outstanding: 40000, overdue: 10000, prepaid: 700, unidentified: 300, deposits_held: 2000, sponsors_owe: 5000, settled_otherwise: 900,
     collection_rate: 60.9, pending_approvals: 3, ageing: ages(10000), by_category: [{ name: 'Tuition', billed: 100000, collected: 60000.5 }],
     recent_payments: [{ id: 70, number: 'RCT-70', payer_name: 'Jane Test', method: 'mpesa', amount: 500, received_on: '2026-03-02', status: 'recorded', unidentified: 0, students: ['Amani Test'] }],
   },
   '/finance/revenue': {
     from: '2026-01-05', to: '2026-03-31', billed_by_category: [{ id: 3, name: 'Tuition', billed: 1000.1, credited: 0, aid: 100, sponsored: 0, net: 900.1 }, { id: 4, name: 'Lunch', billed: 0.2, credited: 0, aid: 0, sponsored: 0, net: 0.2 }],
-    collected_by_method: [{ method: 'mpesa', amount: 700 }], collected_by_category: [{ id: null, name: 'Brought forward', collected: 200 }], liabilities: { prepaid: 450, unidentified: 0, deposits_held: 50 }, refunds: 0,
+    collected_by_method: [{ method: 'mpesa', amount: 700 }], collected_by_category: [{ id: null, name: 'Brought forward', collected: 200 }], liabilities: { prepaid: 450, unidentified: 0, deposits_held: 50 }, refunds: 0, deposits_used_for_fees: 75,
   },
   '/finance/guardians/9': { id: 9, name: 'Jane Test', phone: null, email: null, needs_review: false, students: [{ ...amani, relationship: null, is_primary: true }] },
   '/finance/guardians/9/statement': {
@@ -39,7 +39,7 @@ const answers: Record<string, unknown> = {
   '/finance/notices/preview': [family(9, 'Jane Test', 'jane@example.test'), family(10, 'John Test', null)],
   '/finance/students/1/account': {
     student: amani, guardian: null, summary: { billed: 500, credited: 0, aid: 0, sponsored: 0, paid: 0, outstanding: 500, overdue: 500, prepaid: 0, balance: 500, deposits_held: 0 },
-    open_lines: [{ line_id: 11, document_number: 'INV-1', category_name: null, description: 'Balance brought forward', due_on: '2026-01-05', amount: 500, outstanding: 500 }], deposits: [],
+    open_lines: [{ line_id: 11, document_number: 'INV-1', category_name: null, description: 'Balance brought forward', due_on: '2026-01-05', amount: 500, outstanding: 500 }], deposits: [], pending_refunds: [{ id: 3, source: 'prepayment', fee_category_id: null, amount: 200 }],
   },
 }
 
@@ -51,7 +51,8 @@ function renderPage(element: ReactElement, path = '/', { modules = ['finance'], 
     requests.push({ method: init?.method ?? 'GET', path: at, query: url.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined })
     if (at === '/finance/arrears') {
       const group_by = url.searchParams.get('group_by')
-      const rows = group_by === 'class' ? [{ key: 7, label: 'Grade 4', detail: null, ...amounts(500) }, { key: null, label: 'Not in a class this year', detail: null, ...amounts(5) }] : [{ key: 1, label: 'Amani Test', detail: 'T-1 · Grade 4', phone: null, prepaid: 0, ...amounts(500) }]
+      const rows: unknown[] = group_by === 'class' ? [{ key: 7, label: 'Grade 4', detail: null, ...amounts(500) }, { key: null, label: 'Not in a class this year', detail: null, ...amounts(5) }] : [{ key: 1, label: 'Amani Test', detail: 'T-1 · Grade 4', phone: null, prepaid: 0, ...amounts(500) }]
+      if (group_by === 'guardian') rows.push({ key: null, label: 'No guardian recorded', detail: null, ...amounts(800, 2) })
       return json({ success: true, data: { as_of: url.searchParams.get('as_of'), group_by, rows, totals: amounts(505, 2) } })
     }
     if (at === '/finance/awards') return json({ data: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 0 } })
@@ -77,6 +78,7 @@ describe('finance reports', () => {
   it('shows the overview of the current year with every figure as text', async () => {
     const requests = renderPage(<OverviewPage />)
     expect(await screen.findByText('KES 60,000.50 of KES 100,000')).toBeInTheDocument()
+    expect(screen.getByText(/KES 900 more from deposits used/)).toBeInTheDocument()
     expect(screen.getByText('3 waiting for approval')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'RCT-70' })).toHaveAttribute('href', '/finance/payments/70')
     expect(requests.find((r) => r.path === '/finance/overview')?.query.toString()).toBe('academic_year_id=1')
@@ -109,6 +111,7 @@ describe('finance reports', () => {
   it('emails only the families chosen', async () => {
     const user = userEvent.setup()
     const requests = renderPage(<NoticesPage />)
+    expect(await screen.findByText(/2 pupils who owe KES 800 have no guardian/)).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'With an email' }))
     await user.click(screen.getByRole('button', { name: 'Email notices' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send' }))
@@ -118,6 +121,7 @@ describe('finance reports', () => {
   it('shows a pupil’s fees only with the add-on and permission', async () => {
     renderPage(<FeesCard studentId={1} />)
     expect(await screen.findByText('Owes KES 500')).toBeInTheDocument()
+    expect(screen.getByText(/KES 200 is waiting for approval/)).toBeInTheDocument()
     vi.restoreAllMocks()
     expect(renderPage(<FeesCard studentId={1} />, '/', { modules: [] })).toHaveLength(0)
     vi.restoreAllMocks()

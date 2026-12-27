@@ -81,7 +81,7 @@ function Picker({ data, yearId, classId, ticks, onTicks }: { data: OptionalItems
                 className={cn('w-full rounded-lg border bg-card px-3 py-2 text-left text-sm transition-colors disabled:opacity-50', active ? 'border-primary ring-1 ring-primary' : 'hover:bg-muted')}
               >
                 <span className="flex justify-between gap-2 font-medium">
-                  {i.category_name} <span className="tabular-nums">{formatKes(i.amount)}</span>
+                  {i.category_name} <span className="whitespace-nowrap tabular-nums">{formatKes(i.amount)}</span>
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {[i.term_name, i.description, `${active ? current.length : taking(i.item_key).length} of ${data.students.length} pupils`].filter(Boolean).join(' · ')}
