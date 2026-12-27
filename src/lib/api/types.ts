@@ -442,6 +442,8 @@ export interface ReportEntryRow {
   name: string
   class_teacher_remarks: string | null
   fee_balance: number | null
+  /** What the pupil owes now, only when the school has the Finance add-on. Never printed unless saved as fee_balance. */
+  finance_balance?: number | null
   updated_at: string | null
 }
 

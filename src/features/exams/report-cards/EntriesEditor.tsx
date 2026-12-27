@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2Icon, RotateCcwIcon, SaveIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -11,31 +11,13 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { ApiError, errorMessage } from '@/lib/api/errors'
 import type { ReportEntries } from '@/lib/api/types'
 import { useSaveReportEntries, type ReportEntryInput } from '../api'
+import { parseFee, sameRow, savedRows, startingRows, suggestedFee, type EntryRow } from './entries'
 
-interface Row {
-  remarks: string
-  fee: string
-}
-
-const toRow = (remarks: string | null, fee: number | null): Row => ({ remarks: remarks ?? '', fee: fee === null ? '' : String(fee) })
-
-/** A fee balance as typed: blank is "none", negative means the family is in credit. */
-function parseFee(value: string): number | null | typeof Number.NaN {
-  const trimmed = value.trim().replace(/,/g, '')
-  if (trimmed === '') return null
-  if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return Number.NaN
-  return Number(trimmed)
-}
-
-function rowError(row: Row): string | null {
+function rowError(row: EntryRow): string | null {
   if (row.remarks.length > 1000) return 'Remarks can be at most 1000 characters.'
   const fee = parseFee(row.fee)
   if (Number.isNaN(fee)) return 'Enter the fee balance as a number, e.g. 2500 or -300.'
   return null
-}
-
-function sameRow(a: Row, b: Row) {
-  return a.remarks.trim() === b.remarks.trim() && parseFee(a.fee) === parseFee(b.fee)
 }
 
 /** Class teacher's remarks and fee balances, typed onto every card for this exam. */
@@ -50,18 +32,18 @@ export function EntriesEditor({
   entries: ReportEntries
   onDirtyChange: (dirty: boolean) => void
 }) {
-  const initial = useMemo(
-    () => Object.fromEntries(entries.students.map((s) => [s.enrolment_id, toRow(s.class_teacher_remarks, s.fee_balance)])),
-    [entries],
-  )
-  const [original, setOriginal] = useState<Record<number, Row>>(initial)
-  const [draft, setDraft] = useState<Record<number, Row>>(initial)
+  const [original, setOriginal] = useState<Record<number, EntryRow>>(() => savedRows(entries))
+  // What the page opened with: suggestions from finance are shown, but nobody has typed them.
+  const [start, setStart] = useState<Record<number, EntryRow>>(() => startingRows(entries))
+  const [draft, setDraft] = useState<Record<number, EntryRow>>(start)
   const [serverErrors, setServerErrors] = useState<Record<number, string>>({})
   const save = useSaveReportEntries(examId, classId)
 
   const changed = entries.students.filter((s) => !sameRow(original[s.enrolment_id], draft[s.enrolment_id])).map((s) => s.enrolment_id)
-  const dirty = changed.length > 0
+  // Untouched suggestions can be saved, but leaving them behind loses nobody's work.
+  const dirty = changed.some((id) => !sameRow(start[id], draft[id]))
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+  const anySuggested = entries.students.some((s) => original[s.enrolment_id].fee === '' && suggestedFee(s, entries.editable) !== null)
   const guard = useUnsavedChangesGuard(dirty, 'Remarks and fee balances you typed have not been saved.')
 
   async function onSave() {
@@ -77,11 +59,9 @@ export function EntriesEditor({
     }))
     try {
       const result = await save.mutateAsync(payload)
-      setOriginal((current) => {
-        const next = { ...current }
-        for (const id of changed) next[id] = draft[id]
-        return next
-      })
+      const saved = (current: Record<number, EntryRow>) => ({ ...current, ...Object.fromEntries(changed.map((id) => [id, draft[id]])) })
+      setOriginal(saved)
+      setStart(saved)
       setServerErrors({})
       toast.success(`Saved ${result.saved} pupil${result.saved === 1 ? '' : 's'}.`)
     } catch (error) {
@@ -113,14 +93,17 @@ export function EntriesEditor({
       )}
       {entries.editable && (
         <div className="mb-3 flex items-center justify-end gap-2">
-          <Button variant="ghost" onClick={() => setDraft(original)} disabled={!dirty || save.isPending}>
+          <Button variant="ghost" onClick={() => setDraft(start)} disabled={(!dirty && draft === start) || save.isPending}>
             <RotateCcwIcon /> Discard
           </Button>
-          <Button onClick={() => void onSave()} disabled={!dirty || save.isPending}>
+          <Button onClick={() => void onSave()} disabled={changed.length === 0 || save.isPending}>
             {save.isPending ? <Loader2Icon className="animate-spin" /> : <SaveIcon />}
-            Save{dirty ? ` ${changed.length}` : ''}
+            Save{changed.length > 0 ? ` ${changed.length}` : ''}
           </Button>
         </div>
+      )}
+      {anySuggested && (
+        <p className="mb-3 text-sm text-muted-foreground">Empty fee balances are filled in with what each pupil owes in finance today. Check them, then save: they are not on the report cards until you do.</p>
       )}
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[40rem] text-sm">
@@ -135,8 +118,9 @@ export function EntriesEditor({
             {entries.students.map((student) => {
               const row = draft[student.enrolment_id]
               const isChanged = changed.includes(student.enrolment_id)
+              const fromFinance = isChanged && original[student.enrolment_id].fee === '' && row.fee !== '' && row.fee === suggestedFee(student, entries.editable)
               const error = serverErrors[student.enrolment_id] ?? (isChanged ? rowError(row) : null)
-              const update = (patch: Partial<Row>) =>
+              const update = (patch: Partial<EntryRow>) =>
                 setDraft((current) => ({ ...current, [student.enrolment_id]: { ...current[student.enrolment_id], ...patch } }))
 
               return (
@@ -173,6 +157,7 @@ export function EntriesEditor({
                     ) : (
                       <span className="tabular-nums">{row.fee || '—'}</span>
                     )}
+                    {fromFinance && <div className="mt-1 text-right text-xs text-muted-foreground">From finance, not saved yet</div>}
                   </td>
                 </tr>
               )

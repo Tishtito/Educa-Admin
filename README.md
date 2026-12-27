@@ -65,6 +65,9 @@ creating or editing a school or from its subscription. Menus and routes check it
 with `module` on the nav item and `RequireModule`; the API answers 403
 `module_required` without it. Finance pages are listed in
 `src/features/finance/routes.tsx`, and its rules in Educa_Lara `docs/finance.md`.
+Money there is added and split in whole cents (`money.ts`, `shares.ts`). When the
+API sends `finance_balance` with report card entries, empty fee balances are
+filled in with it, but nothing is on a card until somebody saves.
 
 `teacher` and `examiner` accounts are refused here by design.
 
