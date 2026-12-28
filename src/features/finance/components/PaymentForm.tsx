@@ -272,7 +272,7 @@ export function PaymentForm({ guardian: known, pupilIds, sponsorId }: { guardian
             <p>
               {form.method && receiptMethodLabel[form.method]}
               {form.reference.trim() && ` ${form.reference.trim()}`}, received on {formatDate(form.receivedOn)}
-              {summary.payerName && ` from ${summary.payerName}`}.
+              {(sponsor.data?.name ?? summary.payerName) && ` from ${sponsor.data?.name ?? summary.payerName}`}.
             </p>
             {form.payerType !== 'sponsor' && (
               <ul className="list-disc pl-5">

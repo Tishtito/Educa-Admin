@@ -66,7 +66,8 @@ describe('typed prices', () => {
     expect(typedPrice('KES 1500.50')).toBe('1500.50')
     expect(wholeShillings('1500.50')).toBeNull()
     expect(wholeShillings('1,500')).toBe(1500)
-    expect(priceError('1500.50', 'zero')).toBe('Enter whole shillings, without cents.')
+    expect(priceError('1500.50', 'zero')).toBe('Enter whole shillings, for example 1500.')
+    expect(priceError(typedPrice('-5'), 'zero')).toBe('Enter whole shillings, for example 1500.')
     expect(priceError('', 'zero')).toBeUndefined()
   })
 

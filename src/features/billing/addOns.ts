@@ -21,8 +21,8 @@ export function priceSummary(subscription: Pick<SubscriptionState, 'price_kes' |
 /** A null price means the add-on is included at no charge. */
 export const addOnPrice = (price: number | null) => (price === null ? 'Included' : formatKes(price))
 
-/** Keeps what was typed readable. The point stays: dropping it would turn 1500.50 into 150050. */
-export const typedPrice = (text: string) => text.replace(/[^\d.,]/g, '')
+/** Keeps what was typed readable. The point and the minus stay, to be refused: dropping them would turn 1500.50 into 150050, and -5 into 5. */
+export const typedPrice = (text: string) => text.replace(/[^\d.,-]/g, '')
 
 /** Subscriptions are priced in whole shillings. Null when empty or not a whole number. */
 export function wholeShillings(text: string): number | null {
@@ -34,7 +34,7 @@ export function wholeShillings(text: string): number | null {
 export function priceError(text: string, whenZero: string): string | undefined {
   if (text === '') return undefined
   const price = wholeShillings(text)
-  if (price === null) return 'Enter whole shillings, without cents.'
+  if (price === null) return 'Enter whole shillings, for example 1500.'
   return price === 0 ? whenZero : undefined
 }
 
