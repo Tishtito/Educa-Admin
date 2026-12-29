@@ -217,7 +217,11 @@ function AssignDialog({ payment, onClose }: { payment: PlatformPayment; onClose:
 
   const matches = (schools.data ?? []).filter(({ school }) => {
     const q = search.trim().toLowerCase()
-    return !q || school.name.toLowerCase().includes(q) || school.slug.includes(q) || q.includes(school.slug.slice(0, 4))
+    const code = school.slug.toLowerCase()
+    // A mistyped code still finds its school by its first letters, except
+    // generated codes (EP0001), which all start alike.
+    const startsLikeCode = !/^ep\d+$/.test(code) && q.includes(code.slice(0, 4))
+    return !q || school.name.toLowerCase().includes(q) || code.includes(q) || startsLikeCode
   })
 
   return (

@@ -51,7 +51,7 @@ export function SchoolsPage() {
       <QueryState query={schools}>
         {(data) => {
           const q = search.trim().toLowerCase()
-          const rows = data.filter((s) => !q || s.name.toLowerCase().includes(q) || s.slug.includes(q))
+          const rows = data.filter((s) => !q || s.name.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q))
           if (rows.length === 0) return <EmptyState icon={<Building2Icon />} title="No schools found" />
           return (
             <Card className="overflow-x-auto p-0">
@@ -131,12 +131,6 @@ export function SchoolsPage() {
 const schema = z
   .object({
     name: z.string().trim().min(3, 'Enter the school’s name').max(190),
-    slug: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(60)
-      .regex(/^[a-z0-9-]*$/, 'Lowercase letters, numbers and dashes'),
     county: z.string().trim().max(80),
     phone: z.string().trim().max(40),
     admin_name: z.string().trim().min(1, 'Who is the first administrator?').max(160),
@@ -151,8 +145,6 @@ const schema = z
 
 type Values = z.infer<typeof schema>
 
-const slugify = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
-
 function CreateSchoolDialog({
   open,
   onOpenChange,
@@ -163,10 +155,9 @@ function CreateSchoolDialog({
   onCreated: (r: CreatedSchool) => void
 }) {
   const { create } = usePlatformSchoolMutations()
-  const [slugTouched, setSlugTouched] = useState(false)
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', slug: '', county: '', phone: '', admin_name: '', admin_username: 'admin', admin_email: '', send_invitation: true },
+    defaultValues: { name: '', county: '', phone: '', admin_name: '', admin_username: 'admin', admin_email: '', send_invitation: true },
   })
   const sendInvitation = useWatch({ control: form.control, name: 'send_invitation' })
   const { errors, isSubmitting } = form.formState
@@ -175,7 +166,6 @@ function CreateSchoolDialog({
     try {
       const result = await create.mutateAsync({
         name: values.name,
-        slug: values.slug || undefined,
         county: values.county || null,
         phone: values.phone || null,
         admin: {
@@ -188,7 +178,7 @@ function CreateSchoolDialog({
       onCreated(result)
       onOpenChange(false)
     } catch (error) {
-      showFormError(form, error, ['name', 'slug', 'county', 'phone'])
+      showFormError(form, error, ['name', 'county', 'phone'])
       if (error instanceof ApiError && error.field('admin.email')) form.setError('admin_email', { message: error.field('admin.email') ?? '' })
     }
   }
@@ -198,16 +188,13 @@ function CreateSchoolDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="New school"
-      description="Creates the school, its first administrator and the current academic year. The school starts in onboarding until you make it live."
+      description="Creates the school, its first administrator and the current academic year. Its school code is assigned automatically. The school starts in onboarding until you make it live."
       submitLabel="Create school"
       busy={isSubmitting}
       onSubmit={form.handleSubmit(submit)}
     >
       <Field label="School name" htmlFor="ns-name" error={errors.name?.message}>
-        <Input id="ns-name" {...form.register('name', { onChange: (e) => !slugTouched && form.setValue('slug', slugify(e.target.value)) })} />
-      </Field>
-      <Field label="School code" htmlFor="ns-slug" error={errors.slug?.message} hint="Identifies the school in reports and links.">
-        <Input id="ns-slug" className="font-mono" {...form.register('slug', { onChange: () => setSlugTouched(true) })} />
+        <Input id="ns-name" {...form.register('name')} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="County" htmlFor="ns-county" error={errors.county?.message}>
@@ -244,7 +231,7 @@ function CreateSchoolDialog({
 function CreatedDialog({ result, onClose }: { result: CreatedSchool | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const text = result
-    ? `Elimu Pass sign-in for ${result.school.name}\nUsername: ${result.admin_username}\n${
+    ? `Educa sign-in for ${result.school.name}\nSchool code: ${result.school.slug}\nUsername: ${result.admin_username}\n${
         result.temporary_password
           ? `Temporary password: ${result.temporary_password}\nYou will be asked to choose your own password.`
           : `An invitation to choose your password was emailed to ${result.invitation_sent_to}.`
@@ -263,6 +250,8 @@ function CreatedDialog({ result, onClose }: { result: CreatedSchool | null; onCl
           </DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[9rem_1fr] gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+          <dt className="text-muted-foreground">School code</dt>
+          <dd className="font-mono">{result?.school.slug}</dd>
           <dt className="text-muted-foreground">Username</dt>
           <dd className="font-mono">{result?.admin_username}</dd>
           {result?.temporary_password ? (
