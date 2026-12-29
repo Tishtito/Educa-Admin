@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   Building2Icon,
   CalendarDaysIcon,
+  CalendarRangeIcon,
   ClipboardListIcon,
   ContactIcon,
   IdCardIcon,
@@ -11,6 +12,7 @@ import {
   WalletIcon,
   GaugeIcon,
   LayoutDashboardIcon,
+  LibraryIcon,
   SchoolIcon,
   SettingsIcon,
 } from 'lucide-react'
@@ -42,6 +44,7 @@ export const navigation: NavSection[] = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboardIcon, permissions: ['view_dashboard'], tenant: true, primary: true, end: true },
       { to: '/exams', label: 'Exams', icon: ClipboardListIcon, permissions: EXAM_WORK, tenant: true, primary: true },
+      { to: '/timetable', label: 'Timetable', icon: CalendarRangeIcon, permissions: ['manage_timetables', 'view_timetables'], tenant: true },
     ],
   },
   {
@@ -50,6 +53,12 @@ export const navigation: NavSection[] = [
       { to: '/students', label: 'Pupils', icon: UsersIcon, permissions: ['view_students'], tenant: true, primary: true },
       { to: '/staff', label: 'Staff', icon: IdCardIcon, permissions: ['view_staff'], tenant: true },
       { to: '/assignments', label: 'Assignments', icon: ContactIcon, permissions: ['manage_assignments'], tenant: true },
+    ],
+  },
+  {
+    label: 'Teaching',
+    items: [
+      { to: '/materials', label: 'Teaching materials', icon: LibraryIcon, permissions: ['manage_teaching_materials'], tenant: true },
     ],
   },
   {
