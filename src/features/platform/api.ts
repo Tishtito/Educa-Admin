@@ -25,7 +25,6 @@ export function useQueueHealth() {
 
 export interface CreateSchoolInput {
   name: string
-  slug?: string
   short_name?: string | null
   county?: string | null
   phone?: string | null
