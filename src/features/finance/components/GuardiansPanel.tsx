@@ -227,7 +227,7 @@ function GuardianDialog({ guardian, onClose }: { guardian: Guardian | null; onCl
       <Field label="Phone" htmlFor="g-phone" error={errors.phone?.message}>
         <Input id="g-phone" inputMode="tel" {...form.register('phone')} />
       </Field>
-      <Field label="Email" htmlFor="g-email" error={errors.email?.message} hint="Needed to email balance notices and reminders.">
+      <Field label="Email" htmlFor="g-email" error={errors.email?.message} hint="Needed to email balance notices and reminders. Also updates their pupils’ details.">
         <Input id="g-email" type="email" {...form.register('email')} />
       </Field>
     </FormDialog>

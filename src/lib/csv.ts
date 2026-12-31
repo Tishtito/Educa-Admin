@@ -86,6 +86,10 @@ const headerAliases: Record<string, string> = {
   parent_phone: 'guardian_phone',
   phone: 'guardian_phone',
   phone_number: 'guardian_phone',
+  guardian_email: 'guardian_email',
+  parent_email: 'guardian_email',
+  email: 'guardian_email',
+  email_address: 'guardian_email',
   upi: 'upi',
   nemis_upi: 'upi',
   status: 'status',
@@ -98,7 +102,7 @@ const headerAliases: Record<string, string> = {
   admission_date: 'started_on',
 }
 
-export const importFields = ['assessment_no', 'name', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'class', 'guardian_name', 'guardian_phone', 'upi', 'status', 'started_on'] as const
+export const importFields = ['assessment_no', 'name', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'class', 'guardian_name', 'guardian_phone', 'guardian_email', 'upi', 'status', 'started_on'] as const
 
 /** Column headings for the staff import (POST /staff/import). */
 export const staffHeaderAliases: Record<string, string> = {

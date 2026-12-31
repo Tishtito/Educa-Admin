@@ -155,14 +155,18 @@ export function useStudentResults(id: number) {
 }
 
 export type StudentInput = Pick<Student, 'assessment_no' | 'first_name' | 'last_name'> &
-  Partial<Pick<Student, 'middle_name' | 'upi' | 'gender' | 'date_of_birth' | 'guardian_name' | 'guardian_phone'>> & {
+  Partial<Pick<Student, 'middle_name' | 'upi' | 'gender' | 'date_of_birth' | 'guardian_name' | 'guardian_phone' | 'guardian_email'>> & {
     class_id?: number
     academic_year_id?: number
   }
 
 export function useStudentMutations() {
   const queryClient = useQueryClient()
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['people'] })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['people'] })
+    // Finance reads its guardians from the pupils' details.
+    void queryClient.invalidateQueries({ queryKey: ['finance', 'guardians'] })
+  }
 
   return {
     create: useMutation({ mutationFn: (input: StudentInput) => api.post<Student>('/students', input), meta: silent, onSuccess: refresh }),

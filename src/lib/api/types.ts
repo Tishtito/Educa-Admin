@@ -659,6 +659,7 @@ export interface Student {
   date_of_birth: string | null
   guardian_name: string | null
   guardian_phone: string | null
+  guardian_email: string | null
   status: StudentStatus
   enrolment?: { id: number; academic_year_id: number; class_id: number; class_name: string | null; status: string } | null
   enrolments?: {

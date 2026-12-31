@@ -28,6 +28,8 @@ describe('headers', () => {
     expect(normaliseHeader('D.O.B')).toBeNull()
     expect(normaliseHeader('DOB')).toBe('date_of_birth')
     expect(normaliseHeader('Parent Phone')).toBe('guardian_phone')
+    expect(normaliseHeader('Parent Email')).toBe('guardian_email')
+    expect(normaliseHeader('Email')).toBe('guardian_email')
     expect(normaliseHeader('Status')).toBe('status')
     expect(normaliseHeader('Date Joined')).toBe('started_on')
     expect(normaliseHeader('Joining date')).toBe('started_on')
@@ -57,5 +59,6 @@ describe('headers', () => {
     // Pupil headings are unchanged by the staff ones.
     expect(normaliseHeader('Phone')).toBe('guardian_phone')
     expect(normaliseHeader('Phone', staffHeaderAliases)).toBe('phone')
+    expect(normaliseHeader('Email', staffHeaderAliases)).toBe('email')
   })
 })

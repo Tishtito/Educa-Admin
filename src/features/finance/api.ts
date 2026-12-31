@@ -169,7 +169,12 @@ export function useGuardians(filters: GuardianFilters, enabled = true) {
 
 export function useGuardianMutations() {
   const refresh = useFinanceRefresh()
-  const onSuccess = () => refresh('guardians')
+  const queryClient = useQueryClient()
+  const onSuccess = () => {
+    // A guardian's email is also on their pupils.
+    void queryClient.invalidateQueries({ queryKey: ['people'] })
+    return refresh('guardians')
+  }
 
   return {
     save: useMutation({

@@ -22,6 +22,7 @@ const schema = z.object({
   date_of_birth: z.string(),
   guardian_name: z.string().trim().max(160),
   guardian_phone: z.string().trim().max(40),
+  guardian_email: z.union([z.literal(''), z.string().trim().email('Enter a valid email').max(190)]),
   upi: z.string().trim().max(40),
   class_id: z.string(),
 })
@@ -57,6 +58,7 @@ export function StudentDialog({
       date_of_birth: student?.date_of_birth ?? '',
       guardian_name: student?.guardian_name ?? '',
       guardian_phone: student?.guardian_phone ?? '',
+      guardian_email: student?.guardian_email ?? '',
       upi: student?.upi ?? '',
       class_id: defaultClassId ? String(defaultClassId) : NONE,
     },
@@ -74,6 +76,7 @@ export function StudentDialog({
       date_of_birth: values.date_of_birth || null,
       guardian_name: values.guardian_name || null,
       guardian_phone: values.guardian_phone || null,
+      guardian_email: values.guardian_email || null,
       upi: values.upi || null,
     }
     try {
@@ -84,7 +87,7 @@ export function StudentDialog({
       onSaved?.(saved)
       onOpenChange(false)
     } catch (error) {
-      showFormError(form, error, ['assessment_no', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'guardian_name', 'guardian_phone', 'upi', 'class_id'])
+      showFormError(form, error, ['assessment_no', 'first_name', 'middle_name', 'last_name', 'gender', 'date_of_birth', 'guardian_name', 'guardian_phone', 'guardian_email', 'upi', 'class_id'])
     }
   }
 
@@ -150,12 +153,15 @@ export function StudentDialog({
           <Input id="st-dob" type="date" {...form.register('date_of_birth')} />
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Parent or guardian" htmlFor="st-guardian" error={errors.guardian_name?.message}>
           <Input id="st-guardian" {...form.register('guardian_name')} />
         </Field>
         <Field label="Guardian phone" htmlFor="st-phone" error={errors.guardian_phone?.message}>
           <Input id="st-phone" inputMode="tel" {...form.register('guardian_phone')} />
+        </Field>
+        <Field label="Guardian email" htmlFor="st-email" error={errors.guardian_email?.message}>
+          <Input id="st-email" type="email" autoCapitalize="none" {...form.register('guardian_email')} />
         </Field>
       </div>
     </FormDialog>

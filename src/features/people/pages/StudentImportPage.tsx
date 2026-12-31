@@ -23,7 +23,7 @@ const OPTIONAL_COLUMNS: [string, string][] = [
   ['First Name, Middle Name, Last Name', 'instead of one “Name” column'],
   ['Gender', 'male, female or blank'],
   ['Date of Birth', '2016-03-21 or 21/03/2016'],
-  ['Guardian Name, Guardian Phone', 'also read as “Parent”, “Phone”'],
+  ['Guardian Name, Guardian Phone, Guardian Email', 'also read as “Parent”, “Phone”, “Email”'],
   ['UPI', 'the NEMIS number'],
   ['Status', 'active, transferred, graduated or inactive — blank means active'],
   ['Joined', 'the day they joined this class; blank means today'],
@@ -40,6 +40,7 @@ const fieldLabels: Record<string, string> = {
   class: 'Class',
   guardian_name: 'Guardian',
   guardian_phone: 'Guardian phone',
+  guardian_email: 'Guardian email',
   upi: 'UPI',
   status: 'Status',
   started_on: 'Joined',
@@ -219,6 +220,7 @@ export function StudentImportPage() {
                       <TableHead>Gender</TableHead>
                       <TableHead>Born</TableHead>
                       <TableHead>Guardian</TableHead>
+                      <TableHead>Guardian email</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Joined</TableHead>
                     </TableRow>
@@ -232,6 +234,7 @@ export function StudentImportPage() {
                         <TableCell>{row.gender ?? '—'}</TableCell>
                         <TableCell>{row.date_of_birth ?? '—'}</TableCell>
                         <TableCell>{row.guardian_name ?? '—'}</TableCell>
+                        <TableCell>{row.guardian_email ?? '—'}</TableCell>
                         <TableCell>{row.status ?? 'active'}</TableCell>
                         <TableCell>{row.started_on ?? 'today'}</TableCell>
                       </TableRow>

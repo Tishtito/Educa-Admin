@@ -53,6 +53,7 @@ function StudentProfile({ student }: { student: Student }) {
     ['Date of birth', student.date_of_birth ? formatDate(student.date_of_birth) : null],
     ['Guardian', student.guardian_name],
     ['Guardian phone', student.guardian_phone],
+    ['Guardian email', student.guardian_email],
     // When this year's enrolment began: the day they joined the class.
     ['Joined', current?.started_on ? formatDate(current.started_on) : null],
   ]
@@ -104,7 +105,15 @@ function StudentProfile({ student }: { student: Student }) {
                 {details.map(([label, value]) => (
                   <div key={label} className="grid grid-cols-[7.5rem_1fr] gap-2">
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="min-w-0 break-words">{value || '—'}</dd>
+                    <dd className="min-w-0 break-words">
+                      {label === 'Guardian email' && value ? (
+                        <a href={`mailto:${value}`} className="underline">
+                          {value}
+                        </a>
+                      ) : (
+                        value || '—'
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>
