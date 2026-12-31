@@ -185,6 +185,9 @@ export interface FeeDocumentDetail extends FeeDocument {
   lines: DocumentLine[]
   related_document: { id: number; type: DocumentType; number: string | null } | null
   created_by: string | null
+  /** Null when it cannot be emailed; its email is null when the guardian has no usable one. */
+  email_to: { name: string; email: string | null } | null
+  last_emailed: { status: 'sent' | 'queued' | 'failed'; recipient: string; error: string | null; at: string } | null
 }
 
 export interface RunProblem {
@@ -216,6 +219,34 @@ export interface InvoicePreview {
   /** The first 100 only. */
   rows: InvoicePreviewRow[]
   differences: InvoiceDifference[]
+  /** Of the pupils to invoice, by their guardian. */
+  families: number
+  families_with_email: number
+}
+
+export interface RunEmailCounts {
+  asked: boolean
+  families: number
+  sent: number
+  queued: number
+  failed: number
+  no_email: number
+  /** Not emailed yet, or failed, with an address to try. */
+  to_send: number
+  without_guardian: number
+}
+
+export interface RunFamilies {
+  families: {
+    guardian_id: number
+    name: string
+    phone: string | null
+    email: string | null
+    status: 'sent' | 'queued' | 'failed' | 'no_email' | 'none'
+    error: string | null
+    students: FinanceStudent[]
+  }[]
+  without_guardian: FinanceStudent[]
 }
 
 export interface InvoiceRun {
@@ -232,11 +263,13 @@ export interface InvoiceRun {
   requested_by: string | null
   created_at: string
   finished_at: string | null
+  /** Only when one run is asked for. */
+  emails?: RunEmailCounts
 }
 
 export interface PrintBatch {
   id: number
-  kind: 'invoices' | 'statements' | 'notices'
+  kind: 'invoices' | 'family_invoices' | 'statements' | 'notices'
   status: RunStatus
   documents_count: number | null
   error: string | null

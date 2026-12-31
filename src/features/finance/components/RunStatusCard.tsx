@@ -11,6 +11,7 @@ import { formatDate, formatKes } from '@/lib/format'
 import { financeKeys } from '../api'
 import { useInvoiceRun } from '../ledgerApi'
 import { runProgress } from '../runs'
+import { RunEmails } from './RunEmails'
 import { ProblemsCard } from './RunPreview'
 
 /** A run as it goes. expected comes from the preview, and is unknown for one opened later. */
@@ -64,6 +65,7 @@ export function RunStatusCard({ runId, expected, termId }: { runId: number; expe
           )}
         </CardContent>
       </Card>
+      {!busy && run.emails && <RunEmails runId={runId} emails={run.emails} />}
       {!busy && <ProblemsCard problems={run.problems} />}
     </>
   )

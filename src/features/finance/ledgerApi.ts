@@ -27,6 +27,7 @@ import type {
   Refund,
   RefundDestination,
   RefundSource,
+  RunFamilies,
   RunStatus,
   Scheme,
   Sponsor,
@@ -108,7 +109,7 @@ export function useRunPreview() {
   return useMutation({ mutationFn: (input: RunInput) => api.post<InvoicePreview>('/finance/invoice-runs/preview', input), meta: silent })
 }
 
-export const useStartRun = () => useFinanceMutation((input: RunInput) => api.post<InvoiceRun>('/finance/invoice-runs', input), { ownErrors: true })
+export const useStartRun = () => useFinanceMutation((input: RunInput & { email_guardians: boolean }) => api.post<InvoiceRun>('/finance/invoice-runs', input), { ownErrors: true })
 
 export function useInvoiceRuns() {
   return useQuery({ queryKey: ['finance', 'invoice-runs'], queryFn: ({ signal }) => requestPage<InvoiceRun>('/finance/invoice-runs', { query: { per_page: 10 }, signal }) })
@@ -119,9 +120,18 @@ export function useInvoiceRun(id: number | null) {
     queryKey: ['finance', 'invoice-run', id],
     queryFn: ({ signal }) => api.get<InvoiceRun>(`/finance/invoice-runs/${id}`, { signal }),
     enabled: id !== null,
-    refetchInterval: (query) => (working(query.state.data?.status) ? 2500 : false),
+    // Emails go out one every few seconds, so asking about them more often shows nothing new.
+    refetchInterval: (query) => (working(query.state.data?.status) ? 2500 : query.state.data?.emails?.queued ? 5000 : false),
   })
 }
+
+export function useRunFamilies(id: number) {
+  return useQuery({ queryKey: ['finance', 'invoice-run', id, 'families'], queryFn: ({ signal }) => api.get<RunFamilies>(`/finance/invoice-runs/${id}/families`, { signal }) })
+}
+
+export const useEmailRun = () => useFinanceMutation((id: number) => api.post<{ queued: number; no_email: number }>(`/finance/invoice-runs/${id}/email`), { ownErrors: true })
+
+export const useEmailDocument = () => useFinanceMutation((id: number) => api.post<{ sent_to: string }>(`/finance/documents/${id}/email`), { ownErrors: true })
 
 export const useAdjustDifferences = () =>
   useFinanceMutation(
@@ -134,6 +144,7 @@ export const useAdjustDifferences = () =>
 
 export type PrintInput =
   | { kind: 'invoices'; params: { term_id: number; class_id?: number } }
+  | { kind: 'family_invoices'; params: { run_id: number } }
   | { kind: 'statements'; params: { academic_year_id: number; term_id?: number; class_id: number } }
   | { kind: 'notices'; params: { guardian_ids: number[] } }
 

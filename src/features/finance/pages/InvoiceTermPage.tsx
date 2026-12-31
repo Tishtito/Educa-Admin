@@ -20,13 +20,14 @@ import { Problem } from '../components/ChargePicker'
 import { ChoiceSelect, FilterSelect } from '../components/FilterSelect'
 import { Figure, FigureGrid } from '../components/Figure'
 import { DifferencesCard, PreviewRows, ProblemsCard } from '../components/RunPreview'
+import { EmailWarning } from '../components/RunEmails'
 import { RunStatusCard } from '../components/RunStatusCard'
 import { YearSelect } from '../components/YearSelect'
 import { schoolToday } from '../dates'
 import { placeErrors } from '../formErrors'
 import { runStatus } from '../labels'
 import { useInvoiceRuns, useRunPreview, useStartRun, type RunInput } from '../ledgerApi'
-import { runErrors, runInput, toggle, type RunDraft, type ScopeKind } from '../runs'
+import { countOf, runErrors, runInput, toggle, type RunDraft, type ScopeKind } from '../runs'
 import type { InvoicePreview } from '../types'
 import { useUrlFilters } from '../useUrlFilters'
 
@@ -82,10 +83,10 @@ function InvoiceTerm({ years }: { years: AcademicYear[] }) {
     }
   }
 
-  async function issue() {
+  async function issue(emailGuardians: boolean) {
     if (!shown) return
     try {
-      const run = await start.mutateAsync(shown.input)
+      const run = await start.mutateAsync({ ...shown.input, email_guardians: emailGuardians })
       setStarted({ id: run.id, expected: shown.preview.to_invoice, termId: shown.input.term_id })
       setShown(null)
       set({ run: run.id })
@@ -168,8 +169,9 @@ function ScopeList({ draft, onChange, error }: { draft: RunDraft; onChange: (cha
   )
 }
 
-function PreviewResult({ input, preview, onIssue, onAdjusted }: { input: RunInput; preview: InvoicePreview; onIssue: () => Promise<void>; onAdjusted: () => void }) {
-  const count = `${preview.to_invoice} ${preview.to_invoice === 1 ? 'invoice' : 'invoices'}`
+function PreviewResult({ input, preview, onIssue, onAdjusted }: { input: RunInput; preview: InvoicePreview; onIssue: (emailGuardians: boolean) => Promise<void>; onAdjusted: () => void }) {
+  const count = countOf(preview.to_invoice, 'invoice')
+  const [email, setEmail] = useState(false)
   return (
     <>
       <FigureGrid>
@@ -179,7 +181,16 @@ function PreviewResult({ input, preview, onIssue, onAdjusted }: { input: RunInpu
         <Figure label="Cannot be invoiced" value={String(preview.problems.length)} />
       </FigureGrid>
       {preview.to_invoice > 0 ? (
-        <div>
+        <div className="grid justify-items-start gap-3">
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={email} disabled={preview.families_with_email === 0} onCheckedChange={(on) => setEmail(on === true)} />
+            <span>
+              Email invoices to guardians
+              <span className="block text-muted-foreground">
+                {preview.families_with_email} of {countOf(preview.families, 'family', 'families')} {preview.families_with_email === 1 ? 'has' : 'have'} an email address. You can also do this later.
+              </span>
+            </span>
+          </label>
           <ConfirmDialog
             trigger={<Button size="lg">Issue {count}</Button>}
             title={`Issue ${count}?`}
@@ -189,10 +200,16 @@ function PreviewResult({ input, preview, onIssue, onAdjusted }: { input: RunInpu
                   {formatKes(preview.total)} in all, dated {formatDate(input.issued_on)}. Each pupil owes it as soon as it is issued.
                 </p>
                 <p>Invoices cannot be withdrawn. A mistake is corrected with a credit note for each pupil.</p>
+                {email && (
+                  <>
+                    <p className="font-medium text-foreground">{countOf(preview.families_with_email, 'family', 'families')} will be emailed.</p>
+                    <EmailWarning />
+                  </>
+                )}
               </>
             }
-            confirmLabel="Issue"
-            onConfirm={onIssue}
+            confirmLabel={email ? 'Issue and email' : 'Issue'}
+            onConfirm={() => onIssue(email)}
           />
         </div>
       ) : (

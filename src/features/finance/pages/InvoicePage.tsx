@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDate, formatKes } from '@/lib/format'
 import { BackLink } from '../components/BackLink'
 import { Figure, FigureGrid } from '../components/Figure'
+import { EmailInvoiceButton, LastEmailed } from '../components/EmailInvoice'
 import { CreditNoteDialog } from '../components/NoteDialogs'
 import { PdfButton } from '../components/PdfButton'
 import { PupilLink } from '../components/PupilLink'
@@ -56,6 +57,7 @@ function DocumentView({ document: d }: { document: FeeDocumentDetail }) {
                 PDF
               </PdfButton>
             )}
+            {can('issue_fee_invoices') && <EmailInvoiceButton document={d} />}
             {issued && isCharge && charges.length > 0 && can('issue_fee_invoices') && (
               <Button variant="outline" onClick={() => setCrediting(true)}>
                 Credit note
@@ -78,6 +80,7 @@ function DocumentView({ document: d }: { document: FeeDocumentDetail }) {
       <Card className="mb-4 gap-1 px-4 py-3 text-sm">
         <PupilLink student={d.student} />
         {d.guardian_name && <div className="text-muted-foreground">Billed to {d.guardian_name}</div>}
+        <LastEmailed document={d} />
         {d.reason && <div>{d.reason}</div>}
         {d.related_document && (
           <div>

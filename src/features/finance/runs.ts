@@ -30,6 +30,9 @@ export const runInput = (draft: RunDraft): RunInput => ({
   issued_on: draft.issuedOn,
 })
 
+/** "1 family", "3 families". */
+export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
 export const toggle = (ids: number[], id: number) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id])
 
 /** How far a run is, 0 to 100, or null when nobody knows how many there will be. */
